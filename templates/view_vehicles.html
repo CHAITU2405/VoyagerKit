@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}My Vehicles - TourismHub{% endblock %}
+{% block title %}My Vehicles - VoyagerKit{% endblock %}
 
 {% block content %}
 <div class="container py-4">
@@ -23,7 +23,7 @@
                         {% if vehicle.images %}
                             {% set vehicle_images = vehicle.images|from_json %}
                             {% if vehicle_images and vehicle_images[0] %}
-                                <img src="{{ url_for('static', filename=vehicle_images[0]) }}" 
+                                <img src="{{ vehicle_images[0]|media }}" 
                                      class="card-img-top" alt="{{ vehicle.make }} {{ vehicle.model }}"
                                      style="height: 200px; object-fit: cover;">
                             {% else %}
@@ -138,7 +138,7 @@
                         {% if vehicle.images %}
                             {% set vehicle_images = vehicle.images|from_json %}
                             {% if vehicle_images and vehicle_images[0] %}
-                                <img src="{{ url_for('static', filename=vehicle_images[0]) }}" 
+                                <img src="{{ vehicle_images[0]|media }}" 
                                      class="img-fluid rounded mb-3" alt="{{ vehicle.make }} {{ vehicle.model }}">
                             {% endif %}
                         {% endif %}

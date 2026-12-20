@@ -1,431 +1,281 @@
 {% extends "base.html" %}
 
-{% block title %}{{ _('Book') }} {{ vehicle.make }} {{ vehicle.model }} - TourismHub{% endblock %}
+{% block title %}{{ _('Book') }} {{ vehicle.make }} {{ vehicle.model }} · {{ rental.name }} - VoyagerKit{% endblock %}
+{% block body_class %}vk-has-mobile-bar{% endblock %}
 
 {% block content %}
-<div class="container my-5">
-    <div class="row">
-        <div class="col-lg-8">
-            <div class="card shadow-lg">
-                <div class="card-header bg-primary text-white">
-                    <h2 class="mb-0">
-                        <i class="fas fa-car"></i> {{ _('Book') }} {{ vehicle.make }} {{ vehicle.model }} ({{ vehicle.year }})
-                    </h2>
-                    <p class="mb-0">{{ rental.name }} • {{ rental.city }}</p>
+{% set f = request.form %}
+{% set a = request.args %}
+{% set images = vehicle.images|from_json if vehicle.images else [] %}
+{% set fleet_address = rental.address ~ ', ' ~ rental.city %}
+{% set pickup_value = f.get('pickup_location', fleet_address) %}
+{% set return_value = f.get('return_location', '') %}
+{% set same_return = (not f) or (not return_value) or (return_value == pickup_value) %}
+
+<div class="container py-4">
+    <nav class="vk-breadcrumb" aria-label="{{ _('Breadcrumb') }}">
+        <a href="{{ url_for('vehicle_rentals', city=rental.city) }}">{{ rental.city }}</a><span class="sep">/</span>
+        <a href="{{ url_for('vehicle_rental_detail', rental_id=rental.id, pickup_date=a.get('pickup_date') or None, return_date=a.get('return_date') or None) }}">{{ rental.name }}</a><span class="sep">/</span>
+        <span>{{ _('Book') }}</span>
+    </nav>
+
+    <ol class="vk-stepper" aria-label="{{ _('Booking progress') }}">
+        <li class="is-done"><span class="dot"><i class="fas fa-check" aria-hidden="true"></i></span>{{ _('Choose vehicle') }}</li>
+        <li class="is-current" aria-current="step"><span class="dot">2</span>{{ _('Trip & driver') }}</li>
+        <li><span class="dot">3</span>{{ _('Confirmation') }}</li>
+    </ol>
+
+    <form method="POST" class="needs-validation row g-4" novalidate id="bookingForm">
+        <div class="col-lg-7 col-xl-8">
+            <section class="card mb-3">
+                <div class="card-body d-flex gap-3">
+                    <div class="flex-shrink-0 rounded overflow-hidden d-none d-sm-block" style="width: 128px; height: 88px; background: var(--vk-canvas);">
+                        {% if images and images[0] %}<img src="{{ images[0]|media }}" alt="" class="w-100 h-100" style="object-fit: cover;">{% endif %}
+                    </div>
+                    <div class="min-w-0">
+                        <h1 class="h5 mb-1">{{ vehicle.make }} {{ vehicle.model }} <span class="text-muted fw-normal small">{{ vehicle.year }}</span></h1>
+                        <p class="small text-muted mb-2">{{ rental.name }} · {{ rental.city }}</p>
+                        <ul class="vk-specs">
+                            <li><i class="fas fa-user-group"></i>{{ vehicle.seating_capacity }} {{ _('seats') }}</li>
+                            <li><i class="fas fa-gears"></i>{{ vehicle.transmission|title }}</li>
+                            <li><i class="fas {{ 'fa-bolt' if vehicle.fuel_type == 'electric' else 'fa-gas-pump' }}"></i>{{ vehicle.fuel_type|title }}</li>
+                        </ul>
+                    </div>
                 </div>
+            </section>
+
+            <section class="card mb-3" aria-labelledby="whenTitle">
                 <div class="card-body">
-                    <form method="POST" id="bookingForm">
-                        <div class="row">
-                            <div class="col-md-6">
-                                <h5><i class="fas fa-calendar-alt"></i> {{ _('Rental Period') }}</h5>
-                                <div class="mb-3">
-                                    <label for="pickup_date" class="form-label">{{ _('Pickup Date') }} *</label>
-                                    <input type="date" class="form-control" id="pickup_date" name="pickup_date" required>
-                                </div>
-                                <div class="mb-3">
-                                    <label for="return_date" class="form-label">{{ _('Return Date') }} *</label>
-                                    <input type="date" class="form-control" id="return_date" name="return_date" required>
-                                </div>
-                                <div class="mb-3">
-                                    <label for="pickup_time" class="form-label">{{ _('Pickup Time') }} *</label>
-                                    <input type="time" class="form-control" id="pickup_time" name="pickup_time" 
-                                           value="10:00" required>
-                                </div>
-                                <div class="mb-3">
-                                    <label for="return_time" class="form-label">Return Time *</label>
-                                    <input type="time" class="form-control" id="return_time" name="return_time" 
-                                           value="18:00" required>
-                                </div>
-                            </div>
-                            
-                            <div class="col-md-6">
-                                <h5><i class="fas fa-map-marker-alt"></i> Pickup & Return Locations</h5>
-                                <div class="mb-3">
-                                    <label for="pickup_location" class="form-label">Pickup Location *</label>
-                                    <div class="input-group">
-                                        <input type="text" class="form-control" id="pickup_location" name="pickup_location" 
-                                               value="{{ rental.address }}" required>
-                                        <button type="button" class="btn btn-outline-primary location-btn" id="getCurrentLocationPickup" 
-                                                title="Get current location">
-                                            <i class="fas fa-map-marker-alt"></i>
-                                        </button>
-                                    </div>
-                                    <small class="text-muted">
-                                        <i class="fas fa-info-circle"></i> Click the location button to auto-fill your current location
-                                    </small>
-                                </div>
-                                <div class="mb-3">
-                                    <label for="return_location" class="form-label">Return Location *</label>
-                                    <div class="input-group">
-                                        <input type="text" class="form-control" id="return_location" name="return_location" 
-                                               value="{{ rental.address }}" required>
-                                        <button type="button" class="btn btn-outline-primary location-btn" id="getCurrentLocationReturn" 
-                                                title="Get current location">
-                                            <i class="fas fa-map-marker-alt"></i>
-                                        </button>
-                                    </div>
-                                    <small class="text-muted">
-                                        <i class="fas fa-info-circle"></i> Click the location button to auto-fill your current location
-                                    </small>
-                                </div>
-                            </div>
+                    <h2 class="h6 mb-3" id="whenTitle">{{ _('When') }}</h2>
+                    <div class="row g-3">
+                        <div class="col-7">
+                            <label for="pickup_date" class="form-label">{{ _('Pickup date') }}</label>
+                            <input type="date" class="form-control" id="pickup_date" name="pickup_date" value="{{ f.get('pickup_date', a.get('pickup_date', '')) }}" required>
+                            <div class="invalid-feedback">{{ _('Choose a pickup date.') }}</div>
                         </div>
-                        
-                        <hr>
-                        
-                        <div class="row">
-                            <div class="col-md-6">
-                                <h5><i class="fas fa-id-card"></i> Driver Information</h5>
-                                <div class="mb-3">
-                                    <label for="drivers_license" class="form-label">Driver's License Number *</label>
-                                    <input type="text" class="form-control" id="drivers_license" name="drivers_license" 
-                                           placeholder="Enter your license number" required>
-                                </div>
-                                <div class="mb-3">
-                                    <label for="drivers_license_expiry" class="form-label">License Expiry Date *</label>
-                                    <input type="date" class="form-control" id="drivers_license_expiry" name="drivers_license_expiry" 
-                                           required>
-                                </div>
-                            </div>
-                            
-                            <div class="col-md-6">
-                                <h5><i class="fas fa-comment"></i> Special Requests</h5>
-                                <div class="mb-3">
-                                    <label for="special_requests" class="form-label">Special Requests</label>
-                                    <textarea class="form-control" id="special_requests" name="special_requests" 
-                                              rows="4" placeholder="Any special requests or requirements..."></textarea>
-                                </div>
-                            </div>
+                        <div class="col-5">
+                            <label for="pickup_time" class="form-label">{{ _('Time') }}</label>
+                            <select class="form-select" id="pickup_time" name="pickup_time" required>
+                                {% for h in range(6, 23) %}{% for m in ['00', '30'] %}
+                                    {% set t = '%02d:%s'|format(h, m) %}
+                                    <option value="{{ t }}" {% if f.get('pickup_time', '10:00') == t %}selected{% endif %}>{{ t }}</option>
+                                {% endfor %}{% endfor %}
+                            </select>
                         </div>
-                        
-                        <hr>
-                        
-                        <div class="row">
-                            <div class="col-12">
-                                <h5><i class="fas fa-info-circle"></i> Vehicle Details</h5>
-                                
-                                <!-- Vehicle Image -->
-                                {% if vehicle.images %}
-                                    {% set vehicle_images = vehicle.images|from_json %}
-                                    {% if vehicle_images and vehicle_images[0] %}
-                                        <div class="text-center mb-3">
-                                            <img src="{{ url_for('static', filename=vehicle_images[0]) }}" 
-                                                 alt="{{ vehicle.make }} {{ vehicle.model }}" 
-                                                 class="img-fluid rounded shadow-sm" 
-                                                 style="max-height: 200px; max-width: 300px;">
-                                        </div>
-                                    {% endif %}
-                                {% endif %}
-                                
-                                <div class="row">
-                                    <div class="col-md-3">
-                                        <strong>Type:</strong> {{ vehicle.vehicle_type.title() }}
-                                    </div>
-                                    <div class="col-md-3">
-                                        <strong>Seating:</strong> {{ vehicle.seating_capacity }} seats
-                                    </div>
-                                    <div class="col-md-3">
-                                        <strong>Transmission:</strong> {{ vehicle.transmission.title() }}
-                                    </div>
-                                    <div class="col-md-3">
-                                        <strong>Fuel:</strong> {{ vehicle.fuel_type.title() }}
-                                    </div>
-                                </div>
-                                
-                                <div class="row mt-2">
-                                    <div class="col-md-6">
-                                        <strong>Total Vehicles:</strong> {{ vehicle.total_vehicles }}
-                                    </div>
-                                    <div class="col-md-6">
-                                        <strong>Available:</strong> {{ vehicle.available_vehicles }}
-                                    </div>
-                                </div>
-                                {% if vehicle.features %}
-                                    <div class="mt-3">
-                                        <strong>Features:</strong>
-                                        {% for feature in vehicle.features|from_json %}
-                                            <span class="badge bg-secondary me-1">{{ feature }}</span>
-                                        {% endfor %}
-                                    </div>
-                                {% endif %}
-                            </div>
+                        <div class="col-7">
+                            <label for="return_date" class="form-label">{{ _('Return date') }}</label>
+                            <input type="date" class="form-control" id="return_date" name="return_date" value="{{ f.get('return_date', a.get('return_date', '')) }}" required>
+                            <div class="invalid-feedback">{{ _('Return must be after pickup.') }}</div>
                         </div>
-                        
-                        <div class="d-grid gap-2 mt-4">
-                            <button type="submit" class="btn btn-success btn-lg">
-                                <i class="fas fa-credit-card"></i> Confirm Booking
+                        <div class="col-5">
+                            <label for="return_time" class="form-label">{{ _('Time') }}</label>
+                            <select class="form-select" id="return_time" name="return_time" required>
+                                {% for h in range(6, 23) %}{% for m in ['00', '30'] %}
+                                    {% set t = '%02d:%s'|format(h, m) %}
+                                    <option value="{{ t }}" {% if f.get('return_time', '10:00') == t %}selected{% endif %}>{{ t }}</option>
+                                {% endfor %}{% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <p class="small text-muted mt-3 mb-0" id="availNote" aria-live="polite"></p>
+                </div>
+            </section>
+
+            <section class="card mb-3" aria-labelledby="whereTitle">
+                <div class="card-body">
+                    <h2 class="h6 mb-3" id="whereTitle">{{ _('Where') }}</h2>
+                    <label for="pickup_location" class="form-label">{{ _('Pickup location') }}</label>
+                    <div class="d-flex flex-wrap gap-1 mb-2" role="group" aria-label="{{ _('Quick pickup options') }}">
+                        <button type="button" class="vk-chip" data-fill="#pickup_location" data-value="{{ fleet_address }}"><i class="fas fa-store"></i>{{ _('Fleet counter') }}</button>
+                        {% for stay in stays %}
+                            <button type="button" class="vk-chip" data-fill="#pickup_location" data-value="{{ stay.hotel.name }}, {{ stay.hotel.address }}, {{ stay.hotel.city }}">
+                                <i class="fas fa-hotel"></i>{{ _('My stay') }}: {{ stay.hotel.name }} <small class="text-muted">({{ stay.check_in.strftime('%d %b') }})</small>
                             </button>
-                        </div>
-                    </form>
+                        {% endfor %}
+                        <button type="button" class="vk-chip" data-geo="#pickup_location"><i class="fas fa-location-crosshairs"></i>{{ _('Use my location') }}</button>
+                    </div>
+                    <input type="text" class="form-control" id="pickup_location" name="pickup_location" value="{{ pickup_value }}" maxlength="200" autocomplete="street-address" required>
+                    <div class="invalid-feedback">{{ _('Add where you want to collect the vehicle.') }}</div>
+                    {% if stays %}<div class="form-text"><i class="fas fa-circle-info me-1"></i>{{ _('You have a hotel booked in') }} {{ rental.city }} — {{ _('pick it above to have the vehicle delivered there.') }}</div>{% endif %}
+
+                    <div class="form-check mt-3">
+                        <input class="form-check-input" type="checkbox" id="sameReturn" {% if same_return %}checked{% endif %}>
+                        <label class="form-check-label" for="sameReturn">{{ _('Return to the same place') }}</label>
+                    </div>
+                    <div id="returnWrap" class="mt-2" {% if same_return %}hidden{% endif %}>
+                        <label for="return_location" class="form-label">{{ _('Return location') }}</label>
+                        <input type="text" class="form-control" id="return_location" name="return_location" value="{{ return_value }}" maxlength="200">
+                    </div>
                 </div>
-            </div>
-        </div>
-        
-        <div class="col-lg-4">
-            <div class="card shadow-lg">
-                <div class="card-header bg-success text-white">
-                    <h5 class="mb-0">
-                        <i class="fas fa-calculator"></i> Booking Summary
-                    </h5>
-                </div>
+            </section>
+
+            <section class="card mb-3" aria-labelledby="driverTitle">
                 <div class="card-body">
-                    <div class="mb-3">
-                        <h6>Vehicle:</h6>
-                        <p class="mb-0">{{ vehicle.make }} {{ vehicle.model }} ({{ vehicle.year }})</p>
+                    <h2 class="h6 mb-1" id="driverTitle">{{ _('Driver') }}</h2>
+                    <p class="small text-muted mb-3">{{ current_user.first_name }} {{ current_user.last_name }} · {{ current_user.email }}</p>
+                    <div class="row g-3">
+                        <div class="col-sm-7">
+                            <label for="drivers_license" class="form-label">{{ _('Driving licence number') }}</label>
+                            <input type="text" class="form-control text-uppercase" id="drivers_license" name="drivers_license" value="{{ f.get('drivers_license', '') }}"
+                                   maxlength="20" autocomplete="off" spellcheck="false" placeholder="RJ14 20190012345" required>
+                            <div class="invalid-feedback">{{ _('Enter your driving licence number.') }}</div>
+                        </div>
+                        <div class="col-sm-5">
+                            <label for="drivers_license_expiry" class="form-label">{{ _('Valid until') }}</label>
+                            <input type="date" class="form-control" id="drivers_license_expiry" name="drivers_license_expiry" value="{{ f.get('drivers_license_expiry', '') }}" required>
+                            <div class="invalid-feedback">{{ _('Licence must be valid through your return date.') }}</div>
+                        </div>
                     </div>
-                    
-                    <div class="mb-3">
-                        <h6>Rental Company:</h6>
-                        <p class="mb-0">{{ rental.name }}</p>
-                        <small class="text-muted">{{ rental.city }}, {{ rental.state }}</small>
+                    <div class="form-text">{{ _('Show the original licence at pickup. Bicycles do not need one, but please enter any ID number.') if vehicle.vehicle_type == 'bicycle' else _('Show the original licence at pickup.') }}</div>
+
+                    <label for="special_requests" class="form-label mt-3">{{ _('Notes for the fleet') }} <span class="text-muted fw-normal">({{ _('optional') }})</span></label>
+                    <textarea class="form-control" id="special_requests" name="special_requests" rows="2" maxlength="500" placeholder="{{ _('Child seat, extra helmet, flight number…') }}">{{ f.get('special_requests', '') }}</textarea>
+                </div>
+            </section>
+        </div>
+
+        <aside class="col-lg-5 col-xl-4">
+            <div class="card vk-summary">
+                <div class="card-body">
+                    <h2 class="h6 mb-3">{{ _('Price details') }}</h2>
+                    <div class="row-line"><span>{{ vehicle.price_per_day|inr }} × <span id="sumDays">0</span> {{ _('day(s)') }}</span><span id="sumBase">—</span></div>
+                    <div class="row-line"><span>{{ _('Taxes & fees') }}</span><span>{{ _('Included') }}</span></div>
+                    {% if rental.amenities %}
+                        {% set inc = (rental.amenities|from_json)[:2] %}
+                        {% if inc %}<div class="row-line"><span>{{ inc|join(', ') }}</span><span>{{ _('Free') }}</span></div>{% endif %}
+                    {% endif %}
+                    <div class="vk-total">
+                        <span class="fw-semibold">{{ _('Total') }}</span>
+                        <span class="amount">
+                            <number-flow id="totalFlow" hidden aria-hidden="true"></number-flow>
+                            <span id="total_text" data-total-text>₹0</span>
+                        </span>
                     </div>
-                    
-                    <div class="mb-3">
-                        <h6>Price per day:</h6>
-                        <p class="mb-0 text-success">₹{{ vehicle.price_per_day }}</p>
-                    </div>
-                    
-                    <div class="mb-3">
-                        <h6>Rental Period:</h6>
-                        <p class="mb-0" id="rental-period">Select dates to see duration</p>
-                    </div>
-                    
-                    <div class="mb-3">
-                        <h6>Total Amount:</h6>
-                        <h4 class="text-success mb-0" id="total-amount">₹0</h4>
-                    </div>
-                    
-                    <div class="alert alert-info">
-                        <i class="fas fa-info-circle"></i>
-                        <small>
-                            <strong>Note:</strong> Final amount will be calculated based on selected dates. 
-                            Additional charges may apply for insurance, fuel, or other services.
-                        </small>
-                    </div>
+                    <p class="small text-muted mb-3 mt-1" id="sumDates"></p>
+                    <button type="submit" class="btn btn-primary btn-lg w-100">{{ _('Request booking') }}</button>
+                    <p class="small text-muted text-center mt-2 mb-0"><i class="fas fa-lock me-1"></i>{{ _('No payment taken now') }}</p>
                 </div>
             </div>
-        </div>
-    </div>
+        </aside>
+    </form>
 </div>
 
-<style>
-.location-btn {
-    transition: all 0.3s ease;
-}
+<div class="vk-mobile-bar" aria-hidden="true">
+    <div>
+        <div class="small text-muted" id="mbDays">{{ _('Total') }}</div>
+        <div class="amount" data-total-text>₹0</div>
+    </div>
+    <button type="submit" form="bookingForm" class="btn btn-primary" tabindex="-1">{{ _('Request booking') }}</button>
+</div>
+{% endblock %}
 
-.location-btn:hover {
-    transform: scale(1.05);
-    box-shadow: 0 2px 8px rgba(0,123,255,0.3);
-}
-
-.location-btn:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-}
-
-.location-message {
-    font-size: 0.875rem;
-    margin-top: 0.5rem;
-}
-
-.input-group .btn {
-    border-left: 0;
-}
-
-.input-group .form-control:focus + .btn {
-    border-color: #86b7fe;
-    box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.25);
-}
-</style>
-
+{% block scripts %}
+<script type="module">
+    try {
+        await import('https://cdn.jsdelivr.net/npm/number-flow@0.6.2/+esm');
+        const flow = document.getElementById('totalFlow');
+        flow.locales = 'en-IN';
+        flow.format = { style: 'currency', currency: 'INR', maximumFractionDigits: 0 };
+        window.dispatchEvent(new Event('vk:numberflow'));
+    } catch (e) { /* CDN blocked: the plain-text total stays */ }
+</script>
 <script>
-document.addEventListener('DOMContentLoaded', function() {
-    const pickupDate = document.getElementById('pickup_date');
-    const returnDate = document.getElementById('return_date');
-    const rentalPeriod = document.getElementById('rental-period');
-    const totalAmount = document.getElementById('total-amount');
-    const pricePerDay = {{ vehicle.price_per_day }};
-    
-    // Set minimum date to today
-    const today = new Date().toISOString().split('T')[0];
-    pickupDate.min = today;
-    
-    // Set minimum date for license expiry to today
-    const licenseExpiry = document.getElementById('drivers_license_expiry');
-    if (licenseExpiry) {
-        licenseExpiry.min = today;
+(function () {
+    const vehicleId = {{ vehicle.id }};
+    const price = {{ vehicle.price_per_day }};
+    const pick = document.getElementById('pickup_date');
+    const ret = document.getElementById('return_date');
+    const expiry = document.getElementById('drivers_license_expiry');
+    const note = document.getElementById('availNote');
+    const flow = document.getElementById('totalFlow');
+    const pickupLoc = document.getElementById('pickup_location');
+    const returnLoc = document.getElementById('return_location');
+    const same = document.getElementById('sameReturn');
+    const inr = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
+    const dateFmt = new Intl.DateTimeFormat('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
+    const toast = (m, t) => window.VoyagerKit ? VoyagerKit.showToast(m, t || 'warning') : alert(m);
+    let flowReady = false, checkTimer;
+
+    const days = () => (pick.value && ret.value)
+        ? Math.max(0, Math.round((new Date(ret.value + 'T00:00:00') - new Date(pick.value + 'T00:00:00')) / 864e5)) : 0;
+
+    function setTotal(v) {
+        document.querySelectorAll('[data-total-text]').forEach(el => { el.textContent = inr.format(v); });
+        if (flowReady) flow.update(v);
     }
-    returnDate.min = today;
-    
-    function calculateTotal() {
-        if (pickupDate.value && returnDate.value) {
-            const pickup = new Date(pickupDate.value);
-            const return_d = new Date(returnDate.value);
-            
-            if (return_d > pickup) {
-                const diffTime = Math.abs(return_d - pickup);
-                const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-                const total = diffDays * pricePerDay;
-                
-                rentalPeriod.textContent = `${diffDays} day${diffDays > 1 ? 's' : ''}`;
-                totalAmount.textContent = `₹${total}`;
-            } else {
-                rentalPeriod.textContent = 'Invalid date range';
-                totalAmount.textContent = '₹0';
+
+    function render() {
+        const d = days();
+        document.getElementById('sumDays').textContent = d;
+        document.getElementById('sumBase').textContent = d ? inr.format(price * d) : '—';
+        document.getElementById('mbDays').textContent = d ? `${d} day${d > 1 ? 's' : ''}` : 'Total';
+        document.getElementById('sumDates').textContent = d
+            ? `${dateFmt.format(new Date(pick.value + 'T00:00:00'))} → ${dateFmt.format(new Date(ret.value + 'T00:00:00'))}`
+            : 'Choose dates to see your total';
+        setTotal(price * d);
+        ret.setCustomValidity(pick.value && ret.value && d < 1 ? 'Return must be after pickup' : '');
+        if (ret.value) expiry.min = ret.value;
+        expiry.setCustomValidity(expiry.value && ret.value && expiry.value < ret.value ? 'Licence expires before return' : '');
+        clearTimeout(checkTimer);
+        checkTimer = setTimeout(checkAvailability, 150);
+    }
+
+    async function checkAvailability() {
+        if (!days()) { note.textContent = ''; return; }
+        try {
+            const res = await fetch(`/api/vehicle-availability/${vehicleId}?pickup_date=${pick.value}&return_date=${ret.value}`);
+            const data = await res.json();
+            const left = data.max_available_vehicles;
+            if (left === 0) { note.className = 'small mt-3 mb-0 text-danger'; note.textContent = 'Fully booked for these dates. Try other dates.'; }
+            else if (left <= 2) { note.className = 'small mt-3 mb-0 text-warning-emphasis'; note.textContent = `Only ${left} left for these dates.`; }
+            else { note.className = 'small mt-3 mb-0 text-success'; note.textContent = 'Available for these dates.'; }
+        } catch (e) { note.textContent = ''; }
+    }
+
+    [pick, ret, expiry].forEach(el => el.addEventListener('change', render));
+
+    // Quick-fill chips for the pickup address
+    document.querySelectorAll('[data-fill]').forEach(chip => chip.addEventListener('click', () => {
+        const input = document.querySelector(chip.dataset.fill);
+        input.value = chip.dataset.value;
+        input.dispatchEvent(new Event('input'));
+    }));
+    document.querySelectorAll('[data-geo]').forEach(chip => chip.addEventListener('click', () => {
+        const input = document.querySelector(chip.dataset.geo);
+        if (!navigator.geolocation) { toast('Location is not available in this browser'); return; }
+        chip.classList.add('is-busy');
+        navigator.geolocation.getCurrentPosition(async pos => {
+            const { latitude: lat, longitude: lon } = pos.coords;
+            try {
+                const res = await fetch(`/api/reverse-geocode?lat=${lat}&lon=${lon}`);
+                const data = await res.json();
+                input.value = data.label || `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
+            } catch (e) {
+                input.value = `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
             }
-        } else {
-            rentalPeriod.textContent = 'Select dates to see duration';
-            totalAmount.textContent = '₹0';
-        }
-    }
-    
-    pickupDate.addEventListener('change', function() {
-        returnDate.min = this.value;
-        if (returnDate.value && returnDate.value <= this.value) {
-            returnDate.value = '';
-        }
-        calculateTotal();
+            chip.classList.remove('is-busy');
+        }, () => { chip.classList.remove('is-busy'); toast('Could not get your location. Type the address instead.'); }, { timeout: 10000 });
+    }));
+
+    // Return location mirrors pickup unless the rider unticks "same place"
+    const wrap = document.getElementById('returnWrap');
+    same.addEventListener('change', () => {
+        wrap.hidden = same.checked;
+        if (!same.checked && !returnLoc.value) returnLoc.value = pickupLoc.value;
+        if (!same.checked) returnLoc.focus();
     });
-    
-    returnDate.addEventListener('change', calculateTotal);
-    
-    // Location functionality
-    function getCurrentLocation(inputField, button) {
-        if (!navigator.geolocation) {
-            alert('Geolocation is not supported by this browser.');
-            return;
-        }
-        
-        // Show loading state
-        const originalIcon = button.innerHTML;
-        button.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
-        button.disabled = true;
-        
-        navigator.geolocation.getCurrentPosition(
-            function(position) {
-                const lat = position.coords.latitude;
-                const lng = position.coords.longitude;
-                
-                // Use reverse geocoding to get address
-                fetch(`https://api.openrouteservice.org/geocode/reverse?api_key=eyJvcmciOiI1YjNjZTM1OTc4NTExMTAwMDFjZjYyNDgiLCJpZCI6IjM5ZmUzNjU1MTBmYTQ4NDhhMTgwYTdiZjNlMmU0YzFiIiwiaCI6Im11cm11cjY0In0=&point.lon=${lng}&point.lat=${lat}&size=1`)
-                    .then(response => response.json())
-                    .then(data => {
-                        if (data.features && data.features.length > 0) {
-                            const address = data.features[0].properties.label || 
-                                          `${data.features[0].properties.locality || ''}, ${data.features[0].properties.county || ''}, ${data.features[0].properties.country || ''}`.trim();
-                            inputField.value = address;
-                            
-                            // Show success message
-                            showLocationMessage(inputField, 'Location updated successfully!', 'success');
-                        } else {
-                            // Fallback to coordinates if no address found
-                            inputField.value = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
-                            showLocationMessage(inputField, 'Location updated (coordinates only)', 'warning');
-                        }
-                    })
-                    .catch(error => {
-                        console.error('Reverse geocoding error:', error);
-                        // Fallback to coordinates
-                        inputField.value = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
-                        showLocationMessage(inputField, 'Location updated (coordinates only)', 'warning');
-                    })
-                    .finally(() => {
-                        // Restore button state
-                        button.innerHTML = originalIcon;
-                        button.disabled = false;
-                    });
-            },
-            function(error) {
-                console.error('Geolocation error:', error);
-                let errorMessage = 'Unable to get your location. ';
-                switch(error.code) {
-                    case error.PERMISSION_DENIED:
-                        errorMessage += 'Please allow location access and try again.';
-                        break;
-                    case error.POSITION_UNAVAILABLE:
-                        errorMessage += 'Location information is unavailable.';
-                        break;
-                    case error.TIMEOUT:
-                        errorMessage += 'Location request timed out.';
-                        break;
-                    default:
-                        errorMessage += 'An unknown error occurred.';
-                        break;
-                }
-                alert(errorMessage);
-                
-                // Restore button state
-                button.innerHTML = originalIcon;
-                button.disabled = false;
-            },
-            {
-                enableHighAccuracy: true,
-                timeout: 10000,
-                maximumAge: 300000 // 5 minutes
-            }
-        );
-    }
-    
-    function showLocationMessage(inputField, message, type) {
-        // Remove any existing message
-        const existingMessage = inputField.parentNode.parentNode.querySelector('.location-message');
-        if (existingMessage) {
-            existingMessage.remove();
-        }
-        
-        // Create new message
-        const messageDiv = document.createElement('div');
-        messageDiv.className = `location-message alert alert-${type === 'success' ? 'success' : 'warning'} alert-dismissible fade show mt-2`;
-        messageDiv.innerHTML = `
-            <i class="fas fa-${type === 'success' ? 'check-circle' : 'exclamation-triangle'}"></i>
-            ${message}
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        `;
-        
-        inputField.parentNode.parentNode.appendChild(messageDiv);
-        
-        // Auto-remove after 5 seconds
-        setTimeout(() => {
-            if (messageDiv.parentNode) {
-                messageDiv.remove();
-            }
-        }, 5000);
-    }
-    
-    // Add event listeners for location buttons
-    document.getElementById('getCurrentLocationPickup').addEventListener('click', function() {
-        const pickupInput = document.getElementById('pickup_location');
-        getCurrentLocation(pickupInput, this);
-    });
-    
-    document.getElementById('getCurrentLocationReturn').addEventListener('click', function() {
-        const returnInput = document.getElementById('return_location');
-        getCurrentLocation(returnInput, this);
+    document.getElementById('bookingForm').addEventListener('submit', () => {
+        if (same.checked) returnLoc.value = pickupLoc.value;
+    }, true);
+
+    window.addEventListener('vk:numberflow', () => {
+        flowReady = true;
+        flow.hidden = false;
+        document.getElementById('total_text').hidden = true;
+        flow.update(price * days());
     });
 
-    // Form validation
-    document.getElementById('bookingForm').addEventListener('submit', function(e) {
-        if (!pickupDate.value || !returnDate.value) {
-            e.preventDefault();
-            alert('Please select both pickup and return dates');
-            return;
-        }
-        
-        const pickup = new Date(pickupDate.value);
-        const return_d = new Date(returnDate.value);
-        
-        if (return_d <= pickup) {
-            e.preventDefault();
-            alert('Return date must be after pickup date');
-            return;
-        }
-        
-        if (pickup < new Date()) {
-            e.preventDefault();
-            alert('Pickup date cannot be in the past');
-            return;
-        }
-    });
-});
+    render();
+})();
 </script>
 {% endblock %}

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Location Blog - TourismHub{% endblock %}
+{% block title %}Location Blog - VoyagerKit{% endblock %}
 
 {% block content %}
 <div class="container py-5">
@@ -613,7 +613,7 @@ function formatBlogContent() {
 }
 
 .blog-content h4 {
-    border-bottom: 2px solid #007bff;
+    border-bottom: 2px solid var(--vk-primary);
     padding-bottom: 8px;
     margin-top: 2rem;
     margin-bottom: 1rem;
@@ -658,7 +658,7 @@ function formatBlogContent() {
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    background-color: #007bff;
+    background-color: var(--vk-primary);
     animation: typing 1.4s infinite ease-in-out;
 }
 
@@ -696,7 +696,7 @@ function formatBlogContent() {
     display: inline-block;
     width: 2px;
     height: 1.2em;
-    background-color: #007bff;
+    background-color: var(--vk-primary);
     margin-left: 2px;
     animation: blink 1s infinite;
 }
@@ -739,7 +739,7 @@ function formatBlogContent() {
 
 .typing-progress-bar {
     height: 100%;
-    background: linear-gradient(90deg, #007bff, #0056b3);
+    background: linear-gradient(90deg, var(--vk-primary), var(--vk-primary-700));
     border-radius: 2px;
     transition: width 0.3s ease;
     width: 0%;

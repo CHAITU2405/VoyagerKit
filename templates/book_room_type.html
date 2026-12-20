@@ -1,239 +1,231 @@
 {% extends "base.html" %}
 
-{% block title %}Book {{ room_type.name }} - {{ hotel.name }}{% endblock %}
+{% block title %}{{ _('Reserve') }} {{ room_type.name }} · {{ hotel.name }} - VoyagerKit{% endblock %}
+{% block body_class %}vk-has-mobile-bar{% endblock %}
 
 {% block content %}
-<div class="container py-5">
-    <div class="row justify-content-center">
-        <div class="col-lg-8">
-            <div class="card shadow-custom">
-                <div class="card-body p-5">
-                    <div class="text-center mb-4">
-                        <h2 class="text-gradient">Complete Your Booking</h2>
-                        <p class="text-muted">{{ hotel.name }} - {{ hotel.city }}</p>
-                    </div>
+{% set max_rooms = [room_type.total_rooms or 1, 6]|min %}
+<div class="container py-4">
+    <nav class="vk-breadcrumb" aria-label="{{ _('Breadcrumb') }}">
+        <a href="{{ url_for('hotels', search=hotel.city) }}">{{ hotel.city }}</a><span class="sep">/</span>
+        <a href="{{ url_for('hotel_detail', hotel_id=hotel.id, check_in=check_in, check_out=check_out, guests=guests) }}">{{ hotel.name }}</a><span class="sep">/</span>
+        <span>{{ _('Reserve') }}</span>
+    </nav>
 
-                    <!-- Room Type Summary -->
-                    <div class="card border mb-4">
-                        <div class="card-body">
-                            <div class="row">
-                                <div class="col-md-8">
-                                    <h5 class="card-title">{{ room_type.name }}</h5>
-                                    <p class="card-text text-muted">{{ room_type.description }}</p>
-                                    
-                                    <div class="row g-2 mb-3">
-                                        <div class="col-6">
-                                            <div class="d-flex align-items-center">
-                                                <i class="fas fa-users text-primary me-2"></i>
-                                                <small class="text-muted">{{ room_type.max_occupancy }} guests max</small>
-                                            </div>
-                                        </div>
-                                        <div class="col-6">
-                                            <div class="d-flex align-items-center">
-                                                <i class="fas fa-bed text-primary me-2"></i>
-                                                <small class="text-muted">{{ room_type.total_rooms }} rooms total</small>
-                                            </div>
-                                        </div>
-                                    </div>
-                                    
-                                    {% if room_type.amenities %}
-                                        <div class="mb-2">
-                                            <small class="text-muted">Amenities:</small>
-                                            <div class="mt-1">
-                                                {% for amenity in room_type.amenities|from_json %}
-                                                    <span class="badge bg-light text-dark me-1 mb-1">{{ amenity }}</span>
-                                                {% endfor %}
-                                            </div>
-                                        </div>
-                                    {% endif %}
-                                </div>
-                                <div class="col-md-4 text-end">
-                                    <h4 class="text-primary mb-0">₹{{ "%.0f"|format(room_type.price_per_night) }}</h4>
-                                    <small class="text-muted">per night</small>
-                                </div>
-                            </div>
+    <ol class="vk-stepper" aria-label="{{ _('Booking progress') }}">
+        <li class="is-done"><span class="dot"><i class="fas fa-check" aria-hidden="true"></i></span>{{ _('Choose room') }}</li>
+        <li class="is-current" aria-current="step"><span class="dot">2</span>{{ _('Your details') }}</li>
+        <li><span class="dot">3</span>{{ _('Confirmation') }}</li>
+    </ol>
+
+    <form method="POST" class="needs-validation row g-4" novalidate id="bookingForm">
+        <div class="col-lg-7 col-xl-8">
+            <section class="card mb-3">
+                <div class="card-body d-flex gap-3">
+                    <div class="flex-shrink-0 rounded overflow-hidden d-none d-sm-block" style="width: 120px; height: 90px; background: var(--vk-canvas);">
+                        {% if hotel.images %}<img src="{{ hotel.images|media }}" alt="" class="w-100 h-100" style="object-fit: cover;">{% endif %}
+                    </div>
+                    <div class="min-w-0">
+                        <h1 class="h5 mb-1">{{ room_type.name }}</h1>
+                        <p class="small text-muted mb-2">{{ hotel.name }} · {{ hotel.city }}</p>
+                        <div class="d-flex flex-wrap gap-3 small text-muted">
+                            <span><i class="fas fa-user-group me-1"></i>{{ _('Sleeps') }} {{ room_type.max_occupancy }} {{ _('per room') }}</span>
+                            {% if hotel.rating > 0 %}<span><i class="fas fa-star me-1" style="color: var(--vk-accent)"></i>{{ "%.1f"|format(hotel.rating) }}</span>{% endif %}
                         </div>
                     </div>
+                </div>
+            </section>
 
-                    <form method="POST" class="needs-validation" novalidate>
-                        <!-- Booking Details -->
-                        <div class="mb-4">
-                            <h4 class="border-bottom pb-2">Booking Details</h4>
+            <section class="card mb-3" aria-labelledby="stayTitle">
+                <div class="card-body">
+                    <h2 class="h6 mb-3" id="stayTitle">{{ _('Your stay') }}</h2>
+                    <div class="row g-3">
+                        <div class="col-sm-6">
+                            <label for="check_in" class="form-label">{{ _('Check-in') }}</label>
+                            <input type="date" class="form-control" id="check_in" name="check_in" value="{{ check_in or '' }}" required>
+                            <div class="invalid-feedback">{{ _('Choose a check-in date.') }}</div>
                         </div>
+                        <div class="col-sm-6">
+                            <label for="check_out" class="form-label">{{ _('Check-out') }}</label>
+                            <input type="date" class="form-control" id="check_out" name="check_out" value="{{ check_out or '' }}" required>
+                            <div class="invalid-feedback">{{ _('Check-out must be after check-in.') }}</div>
+                        </div>
+                        <div class="col-sm-6">
+                            <span class="form-label d-block" id="roomsLabel">{{ _('Rooms') }}</span>
+                            <div class="vk-counter" role="group" aria-labelledby="roomsLabel">
+                                <button type="button" data-step="rooms" data-delta="-1" aria-label="{{ _('Fewer rooms') }}"><i class="fas fa-minus"></i></button>
+                                <output id="roomsOut" aria-live="polite">{{ rooms }}</output>
+                                <button type="button" data-step="rooms" data-delta="1" aria-label="{{ _('More rooms') }}"><i class="fas fa-plus"></i></button>
+                            </div>
+                            <input type="hidden" id="rooms" name="rooms" value="{{ rooms }}" data-min="1" data-max="{{ max_rooms }}">
+                        </div>
+                        <div class="col-sm-6">
+                            <span class="form-label d-block" id="guestsLabel">{{ _('Guests') }}</span>
+                            <div class="vk-counter" role="group" aria-labelledby="guestsLabel">
+                                <button type="button" data-step="guests" data-delta="-1" aria-label="{{ _('Fewer guests') }}"><i class="fas fa-minus"></i></button>
+                                <output id="guestsOut" aria-live="polite">{{ guests }}</output>
+                                <button type="button" data-step="guests" data-delta="1" aria-label="{{ _('More guests') }}"><i class="fas fa-plus"></i></button>
+                            </div>
+                            <input type="hidden" id="guests" name="guests" value="{{ guests }}" data-min="1" data-max="{{ room_type.max_occupancy * max_rooms }}">
+                        </div>
+                    </div>
+                    <p class="small mt-3 mb-0" id="capacityNote" aria-live="polite"></p>
+                </div>
+            </section>
 
-                        <div class="row">
-                            <div class="col-md-6 mb-3">
-                                <label for="check_in" class="form-label">Check-in Date *</label>
-                                <input type="date" class="form-control" id="check_in" name="check_in" 
-                                       value="{{ check_in }}" required>
-                                <div class="invalid-feedback">
-                                    Please select a check-in date.
-                                </div>
-                            </div>
-                            <div class="col-md-6 mb-3">
-                                <label for="check_out" class="form-label">Check-out Date *</label>
-                                <input type="date" class="form-control" id="check_out" name="check_out" 
-                                       value="{{ check_out }}" required>
-                                <div class="invalid-feedback">
-                                    Please select a check-out date.
-                                </div>
-                            </div>
+            <section class="card mb-3" aria-labelledby="guestTitle">
+                <div class="card-body">
+                    <h2 class="h6 mb-3" id="guestTitle">{{ _('Lead guest') }}</h2>
+                    <div class="d-flex align-items-center gap-3 mb-3">
+                        <span class="vk-avatar">{{ current_user.first_name[:1] }}</span>
+                        <div class="small">
+                            <strong class="d-block text-dark">{{ current_user.first_name }} {{ current_user.last_name }}</strong>
+                            <span class="text-muted">{{ current_user.email }}{% if current_user.phone %} · {{ current_user.phone }}{% endif %}</span>
                         </div>
+                        <a href="{{ url_for('user_dashboard') }}" class="small ms-auto">{{ _('Edit') }}</a>
+                    </div>
+                    <label for="special_requests" class="form-label">{{ _('Requests for the property') }} <span class="text-muted fw-normal">({{ _('optional') }})</span></label>
+                    <textarea class="form-control" id="special_requests" name="special_requests" rows="3" maxlength="500"
+                              placeholder="{{ _('Early check-in, airport pickup, dietary needs…') }}"></textarea>
+                    <div class="form-text">{{ _('Requests are passed on to the hotel and depend on availability.') }}</div>
+                </div>
+            </section>
 
-                        <div class="row">
-                            <div class="col-md-6 mb-3">
-                                <label for="rooms" class="form-label">Number of Rooms *</label>
-                                <select class="form-control" id="rooms" name="rooms" required>
-                                    {% for i in range(1, min(room_type.total_rooms + 1, 6)) %}
-                                        <option value="{{ i }}" {% if rooms|int == i %}selected{% endif %}>
-                                            {{ i }} room{{ 's' if i > 1 else '' }}
-                                        </option>
-                                    {% endfor %}
-                                </select>
-                                <div class="invalid-feedback">
-                                    Please select number of rooms.
-                                </div>
-                            </div>
-                            <div class="col-md-6 mb-3">
-                                <label for="guests" class="form-label">Number of Guests *</label>
-                                <select class="form-control" id="guests" name="guests" required>
-                                    {% for i in range(1, room_type.max_occupancy * 3 + 1) %}
-                                        <option value="{{ i }}" {% if guests|int == i %}selected{% endif %}>
-                                            {{ i }} guest{{ 's' if i > 1 else '' }}
-                                        </option>
-                                    {% endfor %}
-                                </select>
-                                <div class="invalid-feedback">
-                                    Please select number of guests.
-                                </div>
-                            </div>
-                        </div>
+            <section class="card mb-3">
+                <div class="card-body small">
+                    <h2 class="h6 mb-2">{{ _('Good to know') }}</h2>
+                    <ul class="list-unstyled mb-0 d-grid gap-1 text-muted">
+                        <li><i class="fas fa-clock me-2 text-primary"></i>{{ _('Check-in from 2:00 PM, check-out by 11:00 AM') }}</li>
+                        <li><i class="fas fa-id-card me-2 text-primary"></i>{{ _('Carry a government photo ID for every adult') }}</li>
+                        <li><i class="fas fa-hourglass-half me-2 text-primary"></i>{{ _('Your request is held while the hotel confirms. You can cancel from your dashboard.') }}</li>
+                    </ul>
+                </div>
+            </section>
+        </div>
 
-                        <div class="mb-3">
-                            <label for="special_requests" class="form-label">Special Requests (Optional)</label>
-                            <textarea class="form-control" id="special_requests" name="special_requests" 
-                                      rows="3" placeholder="Any special requests or requirements..."></textarea>
-                        </div>
-
-                        <!-- Price Summary -->
-                        <div class="border-top pt-3 mb-4">
-                            <h5 class="mb-3">Booking Summary</h5>
-                            <div class="d-flex justify-content-between">
-                                <span>Room Type:</span>
-                                <span>{{ room_type.name }}</span>
-                            </div>
-                            <div class="d-flex justify-content-between">
-                                <span>Price per night:</span>
-                                <span>₹{{ "%.0f"|format(room_type.price_per_night) }}</span>
-                            </div>
-                            <div class="d-flex justify-content-between">
-                                <span>Nights:</span>
-                                <span id="nights">0</span>
-                            </div>
-                            <div class="d-flex justify-content-between">
-                                <span>Rooms:</span>
-                                <span id="selected_rooms">1</span>
-                            </div>
-                            <hr>
-                            <div class="d-flex justify-content-between fw-bold fs-5">
-                                <span>Total Amount:</span>
-                                <span id="total_price" class="text-primary">₹0</span>
-                            </div>
-                        </div>
-
-                        <!-- Submit Buttons -->
-                        <div class="d-grid gap-2 d-md-flex justify-content-md-end">
-                            <a href="{{ url_for('hotel_detail', hotel_id=hotel.id) }}" class="btn btn-outline-secondary me-md-2">
-                                <i class="fas fa-arrow-left me-2"></i>Back to Hotel
-                            </a>
-                            <button type="submit" class="btn btn-primary btn-lg">
-                                <i class="fas fa-calendar-check me-2"></i>Confirm Booking
-                            </button>
-                        </div>
-                    </form>
+        <!-- Price summary -->
+        <aside class="col-lg-5 col-xl-4">
+            <div class="card vk-summary">
+                <div class="card-body">
+                    <h2 class="h6 mb-3">{{ _('Price details') }}</h2>
+                    <div class="row-line"><span>{{ room_type.price_per_night|inr }} × <span id="sumRooms">{{ rooms }}</span> {{ _('room(s)') }} × <span id="sumNights">0</span> {{ _('night(s)') }}</span><span id="sumBase">—</span></div>
+                    <div class="row-line"><span>{{ _('Taxes & fees') }}</span><span>{{ _('Included') }}</span></div>
+                    <div class="vk-total">
+                        <span class="fw-semibold">{{ _('Total') }}</span>
+                        <span class="amount">
+                            <number-flow id="totalFlow" hidden aria-hidden="true"></number-flow>
+                            <span id="total_price" data-total-text>₹0</span>
+                        </span>
+                    </div>
+                    <p class="small text-muted mb-3 mt-1" id="sumDates"></p>
+                    <button type="submit" class="btn btn-primary btn-lg w-100">{{ _('Request booking') }}</button>
+                    <p class="small text-muted text-center mt-2 mb-0"><i class="fas fa-lock me-1"></i>{{ _('No payment taken now') }}</p>
                 </div>
             </div>
-        </div>
-    </div>
+        </aside>
+    </form>
 </div>
 
+<div class="vk-mobile-bar" aria-hidden="true">
+    <div>
+        <div class="small text-muted" id="mbNights">{{ _('Total') }}</div>
+        <div class="amount" data-total-text>₹0</div>
+    </div>
+    <button type="submit" form="bookingForm" class="btn btn-primary" tabindex="-1">{{ _('Request booking') }}</button>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script type="module">
+    // NumberFlow animates digit changes in the total; plain text stays as the fallback.
+    try {
+        await import('https://cdn.jsdelivr.net/npm/number-flow@0.6.2/+esm');
+        const flow = document.getElementById('totalFlow');
+        flow.locales = 'en-IN';
+        flow.format = { style: 'currency', currency: 'INR', maximumFractionDigits: 0 };
+        window.dispatchEvent(new Event('vk:numberflow'));
+    } catch (e) { /* offline or blocked CDN: text total is already shown */ }
+</script>
 <script>
-document.addEventListener('DOMContentLoaded', function() {
-    const checkInInput = document.getElementById('check_in');
-    const checkOutInput = document.getElementById('check_out');
-    const roomsSelect = document.getElementById('rooms');
-    const guestsSelect = document.getElementById('guests');
-    const pricePerNight = {{ room_type.price_per_night }};
-    const maxOccupancy = {{ room_type.max_occupancy }};
-    
-    // Set minimum date to today
-    const today = new Date().toISOString().split('T')[0];
-    checkInInput.setAttribute('min', today);
-    checkOutInput.setAttribute('min', today);
-    
-    function calculateTotal() {
-        const checkIn = new Date(checkInInput.value);
-        const checkOut = new Date(checkOutInput.value);
-        const rooms = parseInt(roomsSelect.value);
-        const guests = parseInt(guestsSelect.value);
-        
-        if (checkIn && checkOut && checkIn < checkOut) {
-            const timeDiff = checkOut.getTime() - checkIn.getTime();
-            const nights = Math.ceil(timeDiff / (1000 * 3600 * 24));
-            
-            if (nights > 0) {
-                const total = nights * rooms * pricePerNight;
-                
-                document.getElementById('nights').textContent = nights;
-                document.getElementById('selected_rooms').textContent = rooms;
-                document.getElementById('total_price').textContent = '₹' + total.toFixed(0);
-                
-                // Validate guest count
-                const maxGuests = rooms * maxOccupancy;
-                if (guests > maxGuests) {
-                    guestsSelect.setCustomValidity(`Maximum ${maxGuests} guests allowed for ${rooms} room(s)`);
-                } else {
-                    guestsSelect.setCustomValidity('');
-                }
-            }
-        }
+(function () {
+    const price = {{ room_type.price_per_night }};
+    const perRoom = {{ room_type.max_occupancy }};
+    const form = document.getElementById('bookingForm');
+    const ci = document.getElementById('check_in');
+    const co = document.getElementById('check_out');
+    const rooms = document.getElementById('rooms');
+    const guests = document.getElementById('guests');
+    const note = document.getElementById('capacityNote');
+    const flow = document.getElementById('totalFlow');
+    const inr = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
+    const dateFmt = new Intl.DateTimeFormat('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
+    let flowReady = false;
+
+    const nights = () => {
+        if (!ci.value || !co.value) return 0;
+        return Math.max(0, Math.round((new Date(co.value + 'T00:00:00') - new Date(ci.value + 'T00:00:00')) / 864e5));
+    };
+
+    function setTotal(value) {
+        document.querySelectorAll('[data-total-text]').forEach(el => { el.textContent = inr.format(value); });
+        if (flowReady) flow.update(value);
     }
-    
-    // Event listeners
-    checkInInput.addEventListener('change', function() {
-        if (checkOutInput.value) {
-            calculateTotal();
+
+    function render() {
+        const r = +rooms.value, g = +guests.value, n = nights();
+        document.getElementById('roomsOut').textContent = r;
+        document.getElementById('guestsOut').textContent = g;
+        document.querySelectorAll('[data-step]').forEach(btn => {
+            const input = document.getElementById(btn.dataset.step);
+            const next = +input.value + +btn.dataset.delta;
+            btn.disabled = next < +input.dataset.min || next > +input.dataset.max;
+        });
+        document.getElementById('sumRooms').textContent = r;
+        document.getElementById('sumNights').textContent = n;
+        document.getElementById('sumBase').textContent = n ? inr.format(price * r * n) : '—';
+        document.getElementById('mbNights').textContent = n ? `${n} night${n > 1 ? 's' : ''} · ${r} room${r > 1 ? 's' : ''}` : 'Total';
+        document.getElementById('sumDates').textContent = n
+            ? `${dateFmt.format(new Date(ci.value + 'T00:00:00'))} → ${dateFmt.format(new Date(co.value + 'T00:00:00'))}`
+            : 'Choose dates to see your total';
+        setTotal(price * r * n);
+
+        const cap = r * perRoom;
+        if (g > cap) {
+            note.className = 'small mt-3 mb-0 text-danger';
+            note.textContent = `${r} room${r > 1 ? 's' : ''} sleep${r > 1 ? '' : 's'} up to ${cap}. Add a room or reduce guests.`;
+        } else {
+            note.className = 'small mt-3 mb-0 text-muted';
+            note.textContent = `Fits up to ${cap} guests.`;
         }
-    });
-    
-    checkOutInput.addEventListener('change', function() {
-        if (checkInInput.value) {
-            calculateTotal();
+        co.setCustomValidity(ci.value && co.value && n < 1 ? 'Check-out must be after check-in' : '');
+    }
+
+    document.querySelectorAll('[data-step]').forEach(btn => btn.addEventListener('click', () => {
+        const input = document.getElementById(btn.dataset.step);
+        input.value = Math.min(+input.dataset.max, Math.max(+input.dataset.min, +input.value + +btn.dataset.delta));
+        // Adding guests beyond capacity nudges rooms up automatically
+        if (btn.dataset.step === 'guests' && +guests.value > +rooms.value * perRoom && +rooms.value < +rooms.dataset.max) {
+            rooms.value = Math.ceil(+guests.value / perRoom);
         }
+        render();
+    }));
+    [ci, co].forEach(el => el.addEventListener('change', render));
+
+    form.addEventListener('submit', e => {
+        if (+guests.value > +rooms.value * perRoom) {
+            e.preventDefault();
+            note.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+    }, true);
+
+    window.addEventListener('vk:numberflow', () => {
+        flowReady = true;
+        flow.hidden = false;
+        document.getElementById('total_price').hidden = true;
+        flow.update(price * +rooms.value * nights());
     });
-    
-    roomsSelect.addEventListener('change', calculateTotal);
-    guestsSelect.addEventListener('change', calculateTotal);
-    
-    // Initialize calculation
-    calculateTotal();
-    
-    // Form validation
-    (function() {
-        'use strict';
-        window.addEventListener('load', function() {
-            var forms = document.getElementsByClassName('needs-validation');
-            var validation = Array.prototype.filter.call(forms, function(form) {
-                form.addEventListener('submit', function(event) {
-                    if (form.checkValidity() === false) {
-                        event.preventDefault();
-                        event.stopPropagation();
-                    }
-                    form.classList.add('was-validated');
-                }, false);
-            });
-        }, false);
-    })();
-});
+
+    render();
+})();
 </script>
 {% endblock %}

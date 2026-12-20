@@ -1,207 +1,165 @@
 {% extends "base.html" %}
 
-{% block title %}Booking Confirmation - TourismHub{% endblock %}
+{% set v = booking.vehicle %}
+{% set fleet = booking.rental_company %}
+{% set days = (booking.return_date - booking.pickup_date).days %}
+{% set status = booking.status or 'pending' %}
+
+{% block title %}{{ _('Ride') }} {{ booking.booking_reference }} - VoyagerKit{% endblock %}
 
 {% block content %}
-<div class="container my-5">
-    <div class="row justify-content-center">
-        <div class="col-lg-8">
-            <div class="card shadow-lg">
-                <div class="card-header bg-success text-white text-center">
-                    <h2 class="mb-0">
-                        <i class="fas fa-check-circle"></i> Booking Confirmed!
-                    </h2>
-                    <p class="mb-0">Your vehicle rental has been successfully booked</p>
+<div class="container py-4" style="max-width: 860px;">
+    <ol class="vk-stepper no-print" aria-label="{{ _('Booking progress') }}">
+        <li class="is-done"><span class="dot"><i class="fas fa-check" aria-hidden="true"></i></span>{{ _('Choose vehicle') }}</li>
+        <li class="is-done"><span class="dot"><i class="fas fa-check" aria-hidden="true"></i></span>{{ _('Trip & driver') }}</li>
+        <li class="is-current" aria-current="step"><span class="dot">3</span>{{ _('Confirmation') }}</li>
+    </ol>
+
+    {% if status == 'confirmed' %}
+        <div class="vk-status-banner is-confirmed mb-4" role="status">
+            <div class="ico"><i class="fas fa-circle-check"></i></div>
+            <div>
+                <h1 class="h5 mb-1">{{ _('Your ride is confirmed') }}</h1>
+                <p class="mb-0 small">{{ fleet.name }} {{ _('will have the vehicle ready. Carry your original driving licence.') }}</p>
+            </div>
+        </div>
+    {% elif status == 'cancelled' %}
+        <div class="vk-status-banner is-cancelled mb-4" role="status">
+            <div class="ico"><i class="fas fa-circle-xmark"></i></div>
+            <div>
+                <h1 class="h5 mb-1">{{ _('This ride was cancelled') }}</h1>
+                <p class="mb-0 small">{{ _('No charge applies. You can pick another vehicle or dates.') }}</p>
+            </div>
+        </div>
+    {% elif status == 'completed' %}
+        <div class="vk-status-banner is-confirmed mb-4" role="status">
+            <div class="ico"><i class="fas fa-flag-checkered"></i></div>
+            <div>
+                <h1 class="h5 mb-1">{{ _('Trip completed') }}</h1>
+                <p class="mb-0 small">{{ _('Thanks for riding. A quick review helps other travellers.') }}</p>
+            </div>
+        </div>
+    {% else %}
+        <div class="vk-status-banner is-pending mb-4" role="status">
+            <div class="ico"><i class="fas fa-hourglass-half"></i></div>
+            <div>
+                <h1 class="h5 mb-1">{{ _('Request sent — waiting for the fleet') }}</h1>
+                <p class="mb-0 small">{{ _('The vehicle is held for your dates. We will update this page and your dashboard when') }} {{ fleet.name }} {{ _('confirms.') }}</p>
+            </div>
+        </div>
+    {% endif %}
+
+    <article class="vk-ticket" aria-labelledby="ticketRef">
+        <div class="vk-ticket-head">
+            <div>
+                <div class="vk-eyebrow mb-1">{{ _('Booking ID') }}</div>
+                <div class="d-flex align-items-center gap-2">
+                    <span class="vk-ticket-ref" id="ticketRef">{{ booking.booking_reference }}</span>
+                    <button type="button" class="btn btn-sm btn-outline-secondary no-print" data-copy="{{ booking.booking_reference }}" aria-label="{{ _('Copy booking ID') }}"><i class="far fa-copy"></i></button>
                 </div>
-                <div class="card-body">
-                    <div class="row">
-                        <div class="col-md-6">
-                            <h5><i class="fas fa-receipt"></i> Booking Details</h5>
-                            <table class="table table-borderless">
-                                <tr>
-                                    <td><strong>Booking Reference:</strong></td>
-                                    <td><span class="badge bg-primary">{{ booking.booking_reference }}</span></td>
-                                </tr>
-                                <tr>
-                                    <td><strong>Status:</strong></td>
-                                    <td><span class="badge bg-warning">{{ booking.status.title() }}</span></td>
-                                </tr>
-                                <tr>
-                                    <td><strong>Payment Status:</strong></td>
-                                    <td><span class="badge bg-info">{{ booking.payment_status.title() }}</span></td>
-                                </tr>
-                                <tr>
-                                    <td><strong>Booking Date:</strong></td>
-                                    <td>{{ booking.created_at.strftime('%B %d, %Y at %I:%M %p') }}</td>
-                                </tr>
-                            </table>
-                        </div>
-                        
-                        <div class="col-md-6">
-                            <h5><i class="fas fa-car"></i> Vehicle Information</h5>
-                            <table class="table table-borderless">
-                                <tr>
-                                    <td><strong>Vehicle:</strong></td>
-                                    <td>{{ booking.vehicle.make }} {{ booking.vehicle.model }} ({{ booking.vehicle.year }})</td>
-                                </tr>
-                                <tr>
-                                    <td><strong>Type:</strong></td>
-                                    <td>{{ booking.vehicle.vehicle_type.title() }}</td>
-                                </tr>
-                                <tr>
-                                    <td><strong>Seating:</strong></td>
-                                    <td>{{ booking.vehicle.seating_capacity }} seats</td>
-                                </tr>
-                                <tr>
-                                    <td><strong>Transmission:</strong></td>
-                                    <td>{{ booking.vehicle.transmission.title() }}</td>
-                                </tr>
-                            </table>
-                        </div>
-                    </div>
-                    
-                    <hr>
-                    
-                    <div class="row">
-                        <div class="col-md-6">
-                            <h5><i class="fas fa-building"></i> Rental Company</h5>
-                            <table class="table table-borderless">
-                                <tr>
-                                    <td><strong>Company:</strong></td>
-                                    <td>{{ booking.rental_company.name }}</td>
-                                </tr>
-                                <tr>
-                                    <td><strong>Address:</strong></td>
-                                    <td>{{ booking.rental_company.address }}</td>
-                                </tr>
-                                <tr>
-                                    <td><strong>City:</strong></td>
-                                    <td>{{ booking.rental_company.city }}, {{ booking.rental_company.state }}</td>
-                                </tr>
-                                <tr>
-                                    <td><strong>Phone:</strong></td>
-                                    <td>{{ booking.rental_company.phone }}</td>
-                                </tr>
-                                <tr>
-                                    <td><strong>Email:</strong></td>
-                                    <td>{{ booking.rental_company.email }}</td>
-                                </tr>
-                            </table>
-                        </div>
-                        
-                        <div class="col-md-6">
-                            <h5><i class="fas fa-calendar-alt"></i> Rental Period</h5>
-                            <table class="table table-borderless">
-                                <tr>
-                                    <td><strong>Pickup Date:</strong></td>
-                                    <td>{{ booking.pickup_date.strftime('%B %d, %Y') }}</td>
-                                </tr>
-                                <tr>
-                                    <td><strong>Pickup Time:</strong></td>
-                                    <td>{{ booking.pickup_time.strftime('%I:%M %p') }}</td>
-                                </tr>
-                                <tr>
-                                    <td><strong>Return Date:</strong></td>
-                                    <td>{{ booking.return_date.strftime('%B %d, %Y') }}</td>
-                                </tr>
-                                <tr>
-                                    <td><strong>Return Time:</strong></td>
-                                    <td>{{ booking.return_time.strftime('%I:%M %p') }}</td>
-                                </tr>
-                                <tr>
-                                    <td><strong>Duration:</strong></td>
-                                    <td>{{ (booking.return_date - booking.pickup_date).days }} day(s)</td>
-                                </tr>
-                            </table>
-                        </div>
-                    </div>
-                    
-                    <hr>
-                    
-                    <div class="row">
-                        <div class="col-md-6">
-                            <h5><i class="fas fa-map-marker-alt"></i> Pickup & Return Locations</h5>
-                            <table class="table table-borderless">
-                                <tr>
-                                    <td><strong>Pickup Location:</strong></td>
-                                    <td>{{ booking.pickup_location }}</td>
-                                </tr>
-                                <tr>
-                                    <td><strong>Return Location:</strong></td>
-                                    <td>{{ booking.return_location }}</td>
-                                </tr>
-                            </table>
-                        </div>
-                        
-                        <div class="col-md-6">
-                            <h5><i class="fas fa-id-card"></i> Driver Information</h5>
-                            <table class="table table-borderless">
-                                <tr>
-                                    <td><strong>Driver's License:</strong></td>
-                                    <td>{{ booking.drivers_license }}</td>
-                                </tr>
-                                <tr>
-                                    <td><strong>License Expiry:</strong></td>
-                                    <td>{{ booking.drivers_license_expiry.strftime('%B %d, %Y') }}</td>
-                                </tr>
-                            </table>
-                        </div>
-                    </div>
-                    
-                    {% if booking.special_requests %}
-                        <hr>
-                        <div class="row">
-                            <div class="col-12">
-                                <h5><i class="fas fa-comment"></i> Special Requests</h5>
-                                <p class="text-muted">{{ booking.special_requests }}</p>
-                            </div>
-                        </div>
-                    {% endif %}
-                    
-                    <hr>
-                    
-                    <div class="row">
-                        <div class="col-12">
-                            <h5><i class="fas fa-money-bill-wave"></i> Payment Information</h5>
-                            <div class="alert alert-success">
-                                <h4 class="alert-heading">Total Amount: ₹{{ booking.total_amount }}</h4>
-                                <p class="mb-0">
-                                    Payment is due at the time of vehicle pickup. 
-                                    Please bring a valid driver's license and credit card for security deposit.
-                                </p>
-                            </div>
-                        </div>
-                    </div>
-                    
-                    <div class="row mt-4">
-                        <div class="col-12">
-                            <div class="alert alert-info">
-                                <h6><i class="fas fa-info-circle"></i> Important Notes:</h6>
-                                <ul class="mb-0">
-                                    <li>Please arrive 15 minutes before your scheduled pickup time</li>
-                                    <li>Bring a valid driver's license and credit card</li>
-                                    <li>Inspect the vehicle thoroughly before taking possession</li>
-                                    <li>Return the vehicle with the same fuel level as received</li>
-                                    <li>Contact the rental company immediately if you need to modify your booking</li>
-                                </ul>
-                            </div>
-                        </div>
-                    </div>
-                    
-                    <div class="d-grid gap-2 d-md-flex justify-content-md-center mt-4">
-                        <a href="{{ url_for('manage_vehicle_bookings') }}" class="btn btn-primary">
-                            <i class="fas fa-list"></i> View All Bookings
-                        </a>
-                        <a href="{{ url_for('vehicle_rentals') }}" class="btn btn-outline-primary">
-                            <i class="fas fa-car"></i> Browse More Vehicles
-                        </a>
-                        <a href="{{ url_for('index') }}" class="btn btn-outline-secondary">
-                            <i class="fas fa-home"></i> Back to Home
-                        </a>
+                <small class="text-muted">{{ _('Requested on') }} {{ booking.created_at.strftime('%d %b %Y') }}</small>
+            </div>
+            <div class="text-end">
+                {% set badge = {'confirmed': 'success', 'completed': 'success', 'cancelled': 'danger'}.get(status, 'warning') %}
+                <span class="badge bg-{{ badge }}">{{ status|title }}</span>
+                <div class="small text-muted mt-1">{{ _('Payment') }}: {{ (booking.payment_status or 'pending')|title }}</div>
+            </div>
+        </div>
+
+        <div class="vk-ticket-tear" aria-hidden="true"><span></span></div>
+
+        <div class="vk-ticket-body">
+            <div class="d-flex align-items-center gap-3 mb-3">
+                {% set images = v.images|from_json if v.images else [] %}
+                {% if images and images[0] %}
+                    <img src="{{ images[0]|media }}" alt="" class="rounded flex-shrink-0" style="width: 88px; height: 60px; object-fit: cover;">
+                {% endif %}
+                <div>
+                    <h2 class="h5 mb-0">{{ v.make }} {{ v.model }} <span class="text-muted fw-normal small">{{ v.year }}</span></h2>
+                    <p class="small text-muted mb-0">{{ fleet.name }} · {{ fleet.city }}</p>
+                </div>
+            </div>
+
+            <div class="vk-journey mb-4">
+                <div class="end">
+                    <small>{{ _('Pickup') }}</small>
+                    <strong>{{ booking.pickup_date.strftime('%a, %d %b') }}</strong>
+                    <span>{{ booking.pickup_time.strftime('%I:%M %p').lstrip('0') }}</span>
+                </div>
+                <div class="mid">
+                    {{ days }} {{ _('day') if days == 1 else _('days') }}
+                    <span class="line"></span>
+                    <i class="fas fa-road" aria-hidden="true"></i>
+                </div>
+                <div class="end text-end">
+                    <small>{{ _('Return') }}</small>
+                    <strong>{{ booking.return_date.strftime('%a, %d %b') }}</strong>
+                    <span>{{ booking.return_time.strftime('%I:%M %p').lstrip('0') }}</span>
+                </div>
+            </div>
+
+            <div class="vk-kv mb-4">
+                <div><small>{{ _('Pickup at') }}</small><strong>{{ booking.pickup_location }}</strong></div>
+                <div><small>{{ _('Return at') }}</small><strong>{{ _('Same place') if booking.return_location == booking.pickup_location else booking.return_location }}</strong></div>
+                <div><small>{{ _('Driver') }}</small><strong>{{ booking.user.first_name }} {{ booking.user.last_name }}</strong></div>
+                <div><small>{{ _('Licence') }}</small><strong>•••• {{ booking.drivers_license[-4:] }}</strong></div>
+            </div>
+
+            {% if booking.special_requests %}
+                <div class="p-3 rounded mb-4" style="background: var(--vk-canvas);">
+                    <small class="vk-eyebrow d-block mb-1">{{ _('Your notes') }}</small>
+                    <span class="small">{{ booking.special_requests }}</span>
+                </div>
+            {% endif %}
+
+            <div class="vk-total">
+                <span class="fw-semibold">{{ _('Total') }} <span class="small text-muted fw-normal">({{ v.price_per_day|inr }} × {{ days }} · {{ _('taxes included') }})</span></span>
+                <span class="amount">{{ booking.total_amount|inr }}</span>
+            </div>
+        </div>
+    </article>
+
+    <div class="row g-3 mt-2">
+        <div class="col-md-6">
+            <div class="card h-100">
+                <div class="card-body small">
+                    <h3 class="h6">{{ _('Contact the fleet') }}</h3>
+                    <div class="d-grid gap-1">
+                        <a href="tel:{{ fleet.phone|replace(' ', '') }}"><i class="fas fa-phone me-2"></i>{{ fleet.phone }}</a>
+                        <a href="mailto:{{ fleet.email }}?subject={{ ('Booking ' ~ booking.booking_reference)|urlencode }}"><i class="fas fa-envelope me-2"></i>{{ fleet.email }}</a>
                     </div>
                 </div>
             </div>
         </div>
+        <div class="col-md-6">
+            <div class="card h-100">
+                <div class="card-body small">
+                    <h3 class="h6">{{ _('At pickup') }}</h3>
+                    <ul class="mb-0 ps-3 text-muted">
+                        <li>{{ _('Original driving licence and a photo ID') }}</li>
+                        <li>{{ _('Check the vehicle and note any scratches with the fleet') }}</li>
+                        <li>{{ _('Return with the same fuel level you received') }}</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2 justify-content-center mt-4 no-print">
+        <a href="{{ url_for('user_dashboard') }}" class="btn btn-primary"><i class="fas fa-suitcase me-2"></i>{{ _('My trips') }}</a>
+        <a href="{{ url_for('hotels', search=fleet.city, check_in=booking.pickup_date.isoformat(), check_out=booking.return_date.isoformat()) }}" class="btn btn-outline-primary"><i class="fas fa-hotel me-2"></i>{{ _('Find a stay in') }} {{ fleet.city }}</a>
+        <button type="button" onclick="window.print()" class="btn btn-outline-secondary"><i class="fas fa-print me-2"></i>{{ _('Print') }}</button>
     </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.querySelectorAll('[data-copy]').forEach(btn => btn.addEventListener('click', async () => {
+    try {
+        await navigator.clipboard.writeText(btn.dataset.copy);
+        window.VoyagerKit && VoyagerKit.showToast({{ _('Booking ID copied')|tojson }}, 'success');
+    } catch (e) { /* clipboard blocked */ }
+}));
+</script>
 {% endblock %}

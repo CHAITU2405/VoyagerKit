@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Edit Company Profile - TourismHub{% endblock %}
+{% block title %}Edit Company Profile - VoyagerKit{% endblock %}
 
 {% block content %}
 <div class="container my-5">
@@ -68,7 +68,7 @@
                                 <div class="mb-3">
                                     <label class="form-label">Current Profile Picture</label>
                                     <div>
-                                        <img src="{{ url_for('static', filename=rental.profile_picture) }}" 
+                                        <img src="{{ rental.profile_picture|media }}" 
                                              alt="{{ rental.name }}" class="img-fluid rounded" 
                                              style="max-height: 150px; max-width: 200px;">
                                     </div>
@@ -211,8 +211,8 @@
 }
 
 .form-check-input:checked {
-    background-color: #0d6efd;
-    border-color: #0d6efd;
+    background-color: var(--vk-primary);
+    border-color: var(--vk-primary);
 }
 
 .btn {

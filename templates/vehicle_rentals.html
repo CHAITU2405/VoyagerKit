@@ -1,254 +1,223 @@
 {% extends "base.html" %}
+{% from "_vehicle_card.html" import vehicle_card, type_label, type_icon with context %}
 
-{% block title %}{{ _('Vehicle Rentals - TourismHub') }}{% endblock %}
+{% set place = search or city %}
+{% block title %}{{ (_('Rent a vehicle in') ~ ' ' ~ place|title) if place else _('Vehicle rentals') }} - VoyagerKit{% endblock %}
+
+{% macro rentals_url(overrides={}, drop=[]) -%}
+    {%- set args = request.args.to_dict(flat=True) -%}
+    {%- for k in drop %}{% set _x = args.pop(k, None) %}{% endfor -%}
+    {%- for k, v in overrides.items() %}{% set _x = args.update({k: v}) %}{% endfor -%}
+    {%- for k in args.keys()|list %}{% if args[k] in ('', None) %}{% set _x = args.pop(k) %}{% endif %}{% endfor -%}
+    {{ url_for('vehicle_rentals', **args) }}
+{%- endmacro %}
 
 {% block content %}
-<div class="container-fluid py-4">
-    <div class="row">
-        <!-- Filters Sidebar -->
-        <div class="col-lg-3">
-            <div class="card shadow-sm sticky-top" style="top: 20px;">
-                <div class="card-header">
-                    <h5 class="mb-0">
-                        <i class="fas fa-filter me-2"></i>
-                        {{ _('Filters') }}
-                    </h5>
-                </div>
-                <div class="card-body">
-                    <form method="GET" action="{{ url_for('vehicle_rentals') }}" id="filterForm">
-                        <!-- Search -->
-                        <div class="mb-3">
-                            <label class="form-label">{{ _('Search') }}</label>
-                            <input type="text" class="form-control" name="search" 
-                                   placeholder="{{ _('Vehicle make, model, city...') }}" value="{{ search }}">
-                        </div>
+{% set has_filters = search or city or min_price or max_price or vehicle_type or transmission or fuel_type %}
 
-                        <!-- Price Range -->
-                        <div class="mb-3">
-                            <label class='form-label'>{{ _('Price Range (per day)') }}</label>
-                            <div class="row">
-                                <div class="col-6">
-                                    <input type="number" class="form-control" name="min_price" 
-                                           placeholder="{{ _('Min') }}" value="{{ min_price or '' }}">
+<header class="vk-page-head mb-4">
+    <div class="container">
+        <nav class="vk-breadcrumb" aria-label="{{ _('Breadcrumb') }}">
+            <a href="{{ url_for('index') }}">{{ _('Home') }}</a><span class="sep">/</span><span>{{ _('Vehicle rentals') }}</span>
+        </nav>
+        <h1>{% if place %}{{ _('Rides in') }} {{ place|title }}{% else %}{{ _('Rent a car, bike or scooter') }}{% endif %}</h1>
+        <p>{{ _('Self-drive vehicles from local rental fleets. Add your dates to see what is free.') }}</p>
+    </div>
+</header>
+
+<div class="container">
+    <!-- Trip bar: where and when -->
+    <form method="GET" action="{{ url_for('vehicle_rentals') }}" class="vk-trip-bar" role="search" aria-label="{{ _('Search vehicles') }}">
+        {% for key in ['vehicle_type', 'transmission', 'fuel_type', 'min_price', 'max_price', 'sort_by', 'sort_order'] %}
+            {% if request.args.get(key) %}<input type="hidden" name="{{ key }}" value="{{ request.args.get(key) }}">{% endif %}
+        {% endfor %}
+        <div class="vk-field">
+            <label for="t-search"><i class="fas fa-location-dot me-1"></i>{{ _('City or vehicle') }}</label>
+            <input type="search" id="t-search" name="search" value="{{ search or city }}" placeholder="{{ _('e.g. Goa, Royal Enfield') }}" list="vk-rent-cities">
+            <datalist id="vk-rent-cities">{% for c in cities %}<option value="{{ c }}">{% endfor %}</datalist>
+        </div>
+        <div class="vk-field">
+            <label for="pickup_date"><i class="far fa-calendar me-1"></i>{{ _('Pickup') }}</label>
+            <input type="date" id="pickup_date" name="pickup_date" value="{{ pickup_date }}">
+        </div>
+        <div class="vk-field">
+            <label for="return_date"><i class="far fa-calendar me-1"></i>{{ _('Return') }}</label>
+            <input type="date" id="return_date" name="return_date" value="{{ return_date }}">
+        </div>
+        <button type="submit" class="btn btn-primary"><i class="fas fa-magnifying-glass me-1"></i>{{ _('Search') }}</button>
+    </form>
+
+    <!-- Vehicle type chips -->
+    <nav class="vk-type-row" aria-label="{{ _('Vehicle type') }}">
+        <a class="vk-chip {{ 'is-active' if not vehicle_type }}" href="{{ rentals_url(drop=['vehicle_type']) }}" {% if not vehicle_type %}aria-current="true"{% endif %}>
+            {{ _('All') }} <small>{{ type_counts.values()|sum }}</small>
+        </a>
+        {% for t in ['car', 'bike', 'scooty', 'bicycle', 'mini_van', 'jeep'] %}
+            {% if type_counts.get(t) or vehicle_type == t %}
+            <a class="vk-chip {{ 'is-active' if vehicle_type == t }}" href="{{ rentals_url({'vehicle_type': t}) }}" {% if vehicle_type == t %}aria-current="true"{% endif %}>
+                <i class="fas {{ type_icon(t) }}"></i>{{ type_label(t) }} <small>{{ type_counts.get(t, 0) }}</small>
+            </a>
+            {% endif %}
+        {% endfor %}
+    </nav>
+
+    <div class="row g-4">
+        <!-- Filters -->
+        <aside class="col-lg-3">
+            <div class="offcanvas-lg offcanvas-start" tabindex="-1" id="filtersPanel" aria-labelledby="filtersTitle">
+                <div class="offcanvas-header border-bottom">
+                    <h2 class="offcanvas-title h5" id="filtersTitle">{{ _('Filters') }}</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#filtersPanel" aria-label="{{ _('Close') }}"></button>
+                </div>
+                <div class="offcanvas-body d-block p-3 p-lg-0">
+                    <form method="GET" action="{{ url_for('vehicle_rentals') }}" id="filterForm" class="card vk-filters vk-summary">
+                        <div class="card-body">
+                            {% for key in ['search', 'pickup_date', 'return_date', 'vehicle_type', 'sort_by', 'sort_order'] %}
+                                {% if request.args.get(key) %}<input type="hidden" name="{{ key }}" value="{{ request.args.get(key) }}">{% endif %}
+                            {% endfor %}
+
+                            {% if cities %}
+                            <div class="vk-filter-group">
+                                <label class="form-label" for="f-city">{{ _('City') }}</label>
+                                <select class="form-select" id="f-city" name="city" data-autosubmit>
+                                    <option value="">{{ _('All cities') }}</option>
+                                    {% for c in cities %}<option value="{{ c }}" {% if city == c %}selected{% endif %}>{{ c }}</option>{% endfor %}
+                                </select>
+                            </div>
+                            {% endif %}
+
+                            <div class="vk-filter-group">
+                                <span class="form-label d-block">{{ _('Price per day (₹)') }}</span>
+                                <div class="row g-2">
+                                    <div class="col-6">
+                                        <label class="visually-hidden" for="f-min">{{ _('Minimum price') }}</label>
+                                        <input type="number" class="form-control" id="f-min" name="min_price" min="0" step="100" placeholder="{{ _('Min') }}" value="{{ min_price|int if min_price else '' }}">
+                                    </div>
+                                    <div class="col-6">
+                                        <label class="visually-hidden" for="f-max">{{ _('Maximum price') }}</label>
+                                        <input type="number" class="form-control" id="f-max" name="max_price" min="0" step="100" placeholder="{{ _('Max') }}" value="{{ max_price|int if max_price else '' }}">
+                                    </div>
                                 </div>
-                                <div class="col-6">
-                                    <input type="number" class="form-control" name="max_price" 
-                                           placeholder="{{ _('Max') }}" value="{{ max_price or '' }}">
+                                <div class="d-flex flex-wrap gap-1 mt-2">
+                                    {% for lo, hi, label in [(None, 1000, _('Under ₹1,000')), (1000, 3000, '₹1,000–3,000'), (3000, None, '₹3,000+')] %}
+                                        <button type="button" class="vk-chip" data-price-min="{{ lo or '' }}" data-price-max="{{ hi or '' }}">{{ label }}</button>
+                                    {% endfor %}
                                 </div>
                             </div>
-                        </div>
 
-                        <!-- Vehicle Type -->
-                        <div class="mb-3">
-                            <label class='form-label'>{{ _('Vehicle Type') }}</label>
-                            <select class="form-control" name="vehicle_type">
-                                <option value="">{{ _('All Types') }}</option>
-                                <option value="car" {% if vehicle_type == 'car' %}selected{% endif %}>{{ _('Car') }}</option>
-                                <option value="bike" {% if vehicle_type == 'bike' %}selected{% endif %}>{{ _('Bike') }}</option>
-                                <option value="scooty" {% if vehicle_type == 'scooty' %}selected{% endif %}>{{ _('Scooty') }}</option>
-                                <option value="bicycle" {% if vehicle_type == 'bicycle' %}selected{% endif %}>{{ _('Bicycle') }}</option>
-                                <option value="mini_van" {% if vehicle_type == 'mini_van' %}selected{% endif %}>{{ _('Mini Van') }}</option>
-                                <option value="jeep" {% if vehicle_type == 'jeep' %}selected{% endif %}>{{ _('Jeep') }}</option>
-                            </select>
-                        </div>
+                            <fieldset class="vk-filter-group">
+                                <legend class="form-label vk-legend">{{ _('Transmission') }}</legend>
+                                <div class="vk-rating-opts">
+                                    {% for value, label in [('', _('Any')), ('manual', _('Manual')), ('automatic', _('Automatic'))] %}
+                                        <label>
+                                            <input type="radio" name="transmission" value="{{ value }}" data-autosubmit {% if (transmission or '') == value %}checked{% endif %}>
+                                            <span class="vk-chip">{{ label }}</span>
+                                        </label>
+                                    {% endfor %}
+                                </div>
+                            </fieldset>
 
-                        <!-- Transmission -->
-                        <div class="mb-3">
-                            <label class='form-label'>{{ _('Transmission') }}</label>
-                            <select class="form-control" name="transmission">
-                                <option value="">{{ _('All') }}</option>
-                                <option value="automatic" {% if transmission == 'automatic' %}selected{% endif %}>{{ _('Automatic') }}</option>
-                                <option value="manual" {% if transmission == 'manual' %}selected{% endif %}>{{ _('Manual') }}</option>
-                            </select>
-                        </div>
+                            <fieldset class="vk-filter-group">
+                                <legend class="form-label vk-legend">{{ _('Fuel') }}</legend>
+                                <div class="vk-rating-opts">
+                                    {% for value, label in [('', _('Any')), ('petrol', _('Petrol')), ('diesel', _('Diesel')), ('electric', _('Electric')), ('hybrid', _('Hybrid'))] %}
+                                        <label>
+                                            <input type="radio" name="fuel_type" value="{{ value }}" data-autosubmit {% if (fuel_type or '') == value %}checked{% endif %}>
+                                            <span class="vk-chip">{{ label }}</span>
+                                        </label>
+                                    {% endfor %}
+                                </div>
+                            </fieldset>
 
-                        <!-- Fuel Type -->
-                        <div class="mb-3">
-                            <label class='form-label'>{{ _('Fuel Type') }}</label>
-                            <select class="form-control" name="fuel_type">
-                                <option value="">{{ _('All') }}</option>
-                                <option value="petrol" {% if fuel_type == 'petrol' %}selected{% endif %}>{{ _('Petrol') }}</option>
-                                <option value="diesel" {% if fuel_type == 'diesel' %}selected{% endif %}>{{ _('Diesel') }}</option>
-                                <option value="electric" {% if fuel_type == 'electric' %}selected{% endif %}>{{ _('Electric') }}</option>
-                                <option value="hybrid" {% if fuel_type == 'hybrid' %}selected{% endif %}>{{ _('Hybrid') }}</option>
-                            </select>
-                        </div>
-
-                        <!-- City -->
-                        <div class="mb-3">
-                            <label class='form-label'>{{ _('City') }}</label>
-                            <select class="form-control" name="city">
-                                <option value="">{{ _('All Cities') }}</option>
-                                {% for city_option in cities %}
-                                    <option value="{{ city_option }}" {% if city == city_option %}selected{% endif %}>
-                                        {{ city_option }}
-                                    </option>
-                                {% endfor %}
-                            </select>
-                        </div>
-
-                        <!-- Sort By -->
-                        <div class="mb-3">
-                            <label class='form-label'>{{ _('Sort By') }}</label>
-                            <select class="form-control" name="sort_by">
-                                <option value="name" {% if sort_by == 'name' %}selected{% endif %}>{{ _('Name') }}</option>
-                                <option value="price" {% if sort_by == 'price' %}selected{% endif %}>{{ _('Price') }}</option>
-                                <option value="rating" {% if sort_by == 'rating' %}selected{% endif %}>{{ _('Rating') }}</option>
-                                <option value="city" {% if sort_by == 'city' %}selected{% endif %}>{{ _('City') }}</option>
-                            </select>
-                        </div>
-
-                        <!-- Sort Order -->
-                        <div class="mb-3">
-                            <label class='form-label'>{{ _('Sort Order') }}</label>
-                            <select class="form-control" name="sort_order">
-                                <option value="asc" {% if sort_order == 'asc' %}selected{% endif %}>{{ _('Ascending') }}</option>
-                                <option value="desc" {% if sort_order == 'desc' %}selected{% endif %}>{{ _('Descending') }}</option>
-                            </select>
-                        </div>
-
-                        <!-- Filter Buttons -->
-                        <div class="d-grid gap-2">
-                            <button type="submit" class="btn btn-primary">
-                                <i class="fas fa-search me-2"></i>{{ _('Apply Filters') }}
-                            </button>
-                            <a href="{{ url_for('vehicle_rentals') }}" class="btn btn-outline-secondary">
-                                <i class="fas fa-undo me-2"></i>{{ _('Clear All Filters') }}
-                            </a>
+                            <div class="d-grid gap-2 pt-2">
+                                <button type="submit" class="btn btn-primary">{{ _('Show results') }}</button>
+                                {% if has_filters %}
+                                    <a href="{{ url_for('vehicle_rentals', pickup_date=pickup_date or None, return_date=return_date or None) }}" class="btn btn-outline-secondary">{{ _('Clear all') }}</a>
+                                {% endif %}
+                            </div>
                         </div>
                     </form>
                 </div>
             </div>
-        </div>
+        </aside>
 
-        <!-- Main Content -->
-        <div class="col-lg-9">
-            <div class="d-flex justify-content-between align-items-center mb-4">
-                <h2>{{ _('Vehicle Rentals') }}</h2>
-                <div class="d-flex align-items-center">
-                    <span class="me-3">{{ rentals|length }} {{ _('rental companies found') }}</span>
-                    <div class="dropdown">
-                        <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown">
-                            {{ _('Sort:') }} 
-                            {% if sort_by == 'name' %}
-                                {% if sort_order == 'asc' %}{{ _('Name A-Z') }}{% else %}{{ _('Name Z-A') }}{% endif %}
-                            {% elif sort_by == 'price' %}
-                                {% if sort_order == 'asc' %}{{ _('Price Low-High') }}{% else %}{{ _('Price High-Low') }}{% endif %}
-                            {% elif sort_by == 'rating' %}
-                                {% if sort_order == 'asc' %}{{ _('Rating Low-High') }}{% else %}{{ _('Rating High-Low') }}{% endif %}
-                            {% elif sort_by == 'city' %}
-                                {% if sort_order == 'asc' %}{{ _('City A-Z') }}{% else %}{{ _('City Z-A') }}{% endif %}
-                            {% endif %}
-                        </button>
-                        <ul class="dropdown-menu">
-                            <li><a class="dropdown-item" href="{{ url_for('vehicle_rentals', search=request.args.get('search', ''), city=request.args.get('city', ''), min_price=request.args.get('min_price', ''), max_price=request.args.get('max_price', ''), vehicle_type=request.args.get('vehicle_type', ''), transmission=request.args.get('transmission', ''), fuel_type=request.args.get('fuel_type', ''), sort_by='name', sort_order='asc') }}">{{ _('Name A-Z') }}</a></li>
-                            <li><a class="dropdown-item" href="{{ url_for('vehicle_rentals', search=request.args.get('search', ''), city=request.args.get('city', ''), min_price=request.args.get('min_price', ''), max_price=request.args.get('max_price', ''), vehicle_type=request.args.get('vehicle_type', ''), transmission=request.args.get('transmission', ''), fuel_type=request.args.get('fuel_type', ''), sort_by='name', sort_order='desc') }}">{{ _('Name Z-A') }}</a></li>
-                            <li><a class="dropdown-item" href="{{ url_for('vehicle_rentals', search=request.args.get('search', ''), city=request.args.get('city', ''), min_price=request.args.get('min_price', ''), max_price=request.args.get('max_price', ''), vehicle_type=request.args.get('vehicle_type', ''), transmission=request.args.get('transmission', ''), fuel_type=request.args.get('fuel_type', ''), sort_by='price', sort_order='asc') }}">{{ _('Price Low-High') }}</a></li>
-                            <li><a class="dropdown-item" href="{{ url_for('vehicle_rentals', search=request.args.get('search', ''), city=request.args.get('city', ''), min_price=request.args.get('min_price', ''), max_price=request.args.get('max_price', ''), vehicle_type=request.args.get('vehicle_type', ''), transmission=request.args.get('transmission', ''), fuel_type=request.args.get('fuel_type', ''), sort_by='price', sort_order='desc') }}">{{ _('Price High-Low') }}</a></li>
-                            <li><a class="dropdown-item" href="{{ url_for('vehicle_rentals', search=request.args.get('search', ''), city=request.args.get('city', ''), min_price=request.args.get('min_price', ''), max_price=request.args.get('max_price', ''), vehicle_type=request.args.get('vehicle_type', ''), transmission=request.args.get('transmission', ''), fuel_type=request.args.get('fuel_type', ''), sort_by='rating', sort_order='desc') }}">{{ _('Rating High-Low') }}</a></li>
-                            <li><a class="dropdown-item" href="{{ url_for('vehicle_rentals', search=request.args.get('search', ''), city=request.args.get('city', ''), min_price=request.args.get('min_price', ''), max_price=request.args.get('max_price', ''), vehicle_type=request.args.get('vehicle_type', ''), transmission=request.args.get('transmission', ''), fuel_type=request.args.get('fuel_type', ''), sort_by='city', sort_order='asc') }}">{{ _('City A-Z') }}</a></li>
-                        </ul>
-                    </div>
+        <!-- Results -->
+        <section class="col-lg-9" aria-labelledby="resultsCount">
+            <div class="vk-toolbar">
+                <div class="d-flex align-items-center gap-2">
+                    <button class="btn btn-outline-secondary btn-sm d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#filtersPanel" aria-controls="filtersPanel">
+                        <i class="fas fa-sliders me-1"></i>{{ _('Filters') }}
+                    </button>
+                    <h2 class="count h6 mb-0" id="resultsCount">
+                        {{ vehicles|length }} {{ _('vehicle') if vehicles|length == 1 else _('vehicles') }}
+                        <span class="text-muted fw-normal">· {{ fleet_count }} {{ _('fleet') if fleet_count == 1 else _('fleets') }}</span>
+                    </h2>
                 </div>
+                <nav class="vk-sort" aria-label="{{ _('Sort results') }}">
+                    {% for sb, so, label in [('price', 'asc', _('Lowest price')), ('rating', 'desc', _('Top rated fleets')), ('seats', 'desc', _('Most seats')), ('price', 'desc', _('Highest price'))] %}
+                        {% set on = sort_by == sb and sort_order == so %}
+                        <a href="{{ rentals_url({'sort_by': sb, 'sort_order': so}) }}" class="{{ 'is-active' if on }}" {% if on %}aria-current="true"{% endif %}>{{ label }}</a>
+                    {% endfor %}
+                </nav>
             </div>
 
-            {% if rentals %}
-                <div class="row">
-                    {% for rental in rentals %}
-                        <div class="col-lg-6 col-xl-4 mb-4">
-                            <div class="card h-100 shadow-sm">
-                                {% if rental.profile_picture %}
-                                    <img src="{{ url_for('static', filename=rental.profile_picture) }}" 
-                                         class="card-img-top" alt="{{ rental.name }}"
-                                         style="height: 200px; object-fit: cover;">
-                                {% else %}
-                                    <div class="card-img-top bg-light d-flex align-items-center justify-content-center" 
-                                         style="height: 200px;">
-                                        <i class="fas fa-building fa-3x text-muted"></i>
-                                    </div>
-                                {% endif %}
-                                
-                                <div class="card-body d-flex flex-column">
-                                    <h5 class="card-title">{{ rental.name }}</h5>
-                                    <p class="card-text text-muted">
-                                        <i class="fas fa-map-marker-alt me-1"></i>{{ rental.city }}, {{ rental.state }}
-                                    </p>
-                                    
-                                    {% if rental.description %}
-                                        <p class="card-text">{{ rental.description[:100] }}{% if rental.description|length > 100 %}...{% endif %}</p>
-                                    {% endif %}
-                                    
-                                    <div class="mb-2">
-                                        {% if rental.rating > 0 %}
-                                            <div class="rating">
-                                                {% for i in range(5) %}
-                                                    {% if i < rental.rating %}
-                                                        <i class="fas fa-star text-warning"></i>
-                                                    {% else %}
-                                                        <i class="far fa-star text-warning"></i>
-                                                    {% endif %}
-                                                {% endfor %}
-                                                <span class="ms-1 text-muted">({{ rental.rating }})</span>
-                                            </div>
-                                        {% endif %}
-                                    </div>
-                                    
-                                    <div class="mt-auto">
-                                        <div class="d-flex justify-content-between align-items-center mb-2">
-                                            <span class="text-muted">
-                                                <i class="fas fa-car me-1"></i>{{ rental.vehicles|length }} {{ _('vehicles') }}
-                                            </span>
-                                            {% if rental.vehicles %}
-                                                <span class="text-success">
-                                                    {{ _('From') }} ₹{{ rental.vehicles|min(attribute='price_per_day')|attr('price_per_day') }}/{{ _('day') }}
-                                                </span>
-                                            {% endif %}
-                                        </div>
-                                        
-                                        <div class="d-flex gap-2">
-                                            <a href="{{ url_for('vehicle_rental_detail', rental_id=rental.id) }}" 
-                                               class="btn btn-primary flex-fill">
-                                                <i class="fas fa-eye me-1"></i>{{ _('View Vehicles') }}
-                                            </a>
-                                            {% if rental.website %}
-                                                <a href="{{ rental.website }}" target="_blank" class="btn btn-outline-secondary">
-                                                    <i class="fas fa-external-link-alt"></i>
-                                                </a>
-                                            {% endif %}
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
+            {% if has_filters %}
+            <div class="vk-applied" aria-label="{{ _('Active filters') }}">
+                {% if search %}<a class="vk-chip" href="{{ rentals_url(drop=['search']) }}">“{{ search }}” <i class="fas fa-xmark" aria-hidden="true"></i><span class="visually-hidden">{{ _('remove filter') }}</span></a>{% endif %}
+                {% if city %}<a class="vk-chip" href="{{ rentals_url(drop=['city']) }}">{{ city }} <i class="fas fa-xmark" aria-hidden="true"></i><span class="visually-hidden">{{ _('remove filter') }}</span></a>{% endif %}
+                {% if vehicle_type %}<a class="vk-chip" href="{{ rentals_url(drop=['vehicle_type']) }}">{{ type_label(vehicle_type) }} <i class="fas fa-xmark" aria-hidden="true"></i><span class="visually-hidden">{{ _('remove filter') }}</span></a>{% endif %}
+                {% if transmission %}<a class="vk-chip" href="{{ rentals_url(drop=['transmission']) }}">{{ transmission|title }} <i class="fas fa-xmark" aria-hidden="true"></i><span class="visually-hidden">{{ _('remove filter') }}</span></a>{% endif %}
+                {% if fuel_type %}<a class="vk-chip" href="{{ rentals_url(drop=['fuel_type']) }}">{{ fuel_type|title }} <i class="fas fa-xmark" aria-hidden="true"></i><span class="visually-hidden">{{ _('remove filter') }}</span></a>{% endif %}
+                {% if min_price %}<a class="vk-chip" href="{{ rentals_url(drop=['min_price']) }}">{{ _('From') }} {{ min_price|inr }} <i class="fas fa-xmark" aria-hidden="true"></i><span class="visually-hidden">{{ _('remove filter') }}</span></a>{% endif %}
+                {% if max_price %}<a class="vk-chip" href="{{ rentals_url(drop=['max_price']) }}">{{ _('Up to') }} {{ max_price|inr }} <i class="fas fa-xmark" aria-hidden="true"></i><span class="visually-hidden">{{ _('remove filter') }}</span></a>{% endif %}
+            </div>
+            {% endif %}
+
+            {% if days %}
+                <p class="small text-muted mb-3"><i class="far fa-calendar-check me-1"></i>{{ _('Showing availability and totals for') }} {{ days }} {{ _('day') if days == 1 else _('days') }}.</p>
+            {% endif %}
+
+            {% if vehicles %}
+                <div class="vk-vehicle-grid">
+                    {% for v in vehicles %}
+                        {{ vehicle_card(v, availability, days, pickup_date, return_date) }}
                     {% endfor %}
                 </div>
             {% else %}
-                <div class="text-center py-5">
-                    <i class="fas fa-search fa-3x text-muted mb-3"></i>
-                    <h4 class="text-muted">{{ _('No vehicle rentals found') }}</h4>
-                    <p class="text-muted">{{ _('Try adjusting your search criteria or filters.') }}</p>
-                    <a href="{{ url_for('vehicle_rentals') }}" class="btn btn-primary">
-                        <i class="fas fa-undo me-2"></i>Clear All Filters
-                    </a>
+                <div class="vk-empty">
+                    <div class="ico"><i class="fas fa-car-side"></i></div>
+                    <h3>{{ _('No vehicles match those filters') }}</h3>
+                    <p class="text-muted mb-3">{{ _('Try another vehicle type, a nearby city or a wider price range.') }}</p>
+                    <a href="{{ url_for('vehicle_rentals', pickup_date=pickup_date or None, return_date=return_date or None) }}" class="btn btn-primary">{{ _('Clear filters') }}</a>
                 </div>
             {% endif %}
-        </div>
+        </section>
     </div>
 </div>
 {% endblock %}
 
 {% block scripts %}
 <script>
-document.addEventListener('DOMContentLoaded', function() {
-    // Auto-submit form when filters change
-    const filterForm = document.getElementById('filterForm');
-    const filterInputs = filterForm.querySelectorAll('select, input[type="text"], input[type="number"]');
-    
-    filterInputs.forEach(function(input) {
-        input.addEventListener('change', function() {
-            filterForm.submit();
+(function () {
+    const form = document.getElementById('filterForm');
+    if (!form) return;
+    const desktop = window.matchMedia('(min-width: 992px)');
+    form.querySelectorAll('[data-autosubmit]').forEach(el => {
+        el.addEventListener('change', () => { if (desktop.matches) form.requestSubmit(); });
+    });
+    form.querySelectorAll('[data-price-min], [data-price-max]').forEach(chip => {
+        chip.addEventListener('click', () => {
+            form.elements.min_price.value = chip.dataset.priceMin;
+            form.elements.max_price.value = chip.dataset.priceMax;
+            if (desktop.matches) form.requestSubmit();
         });
     });
-});
+    // Leave empty fields out of the URL so shared links stay readable
+    document.querySelectorAll('form[method="GET"]').forEach(f => f.addEventListener('submit', () => {
+        Array.from(f.elements).forEach(el => {
+            if (el.name && !el.value && !['checkbox', 'radio'].includes(el.type)) el.disabled = true;
+        });
+    }));
+})();
 </script>
 {% endblock %}

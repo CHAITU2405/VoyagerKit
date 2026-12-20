@@ -1,150 +1,156 @@
 {% extends "base.html" %}
 
-{% block title %}Booking Confirmation - TourismHub{% endblock %}
+{% set nights = (booking.check_out - booking.check_in).days %}
+{% set status = booking.status or 'pending' %}
+
+{% block title %}{{ _('Booking') }} {{ booking.booking_reference }} - VoyagerKit{% endblock %}
 
 {% block content %}
-<div class="container mt-4">
-    <div class="row justify-content-center">
-        <div class="col-lg-8">
-            <!-- Success Header -->
-            <div class="text-center mb-4">
-                <div class="success-icon mb-3">
-                    <i class="fas fa-check-circle text-success" style="font-size: 4rem;"></i>
+<div class="container py-4" style="max-width: 860px;">
+    <ol class="vk-stepper no-print" aria-label="{{ _('Booking progress') }}">
+        <li class="is-done"><span class="dot"><i class="fas fa-check" aria-hidden="true"></i></span>{{ _('Choose room') }}</li>
+        <li class="is-done"><span class="dot"><i class="fas fa-check" aria-hidden="true"></i></span>{{ _('Your details') }}</li>
+        <li class="is-current" aria-current="step"><span class="dot">3</span>{{ _('Confirmation') }}</li>
+    </ol>
+
+    {% if status == 'confirmed' %}
+        <div class="vk-status-banner is-confirmed mb-4" role="status">
+            <div class="ico"><i class="fas fa-circle-check"></i></div>
+            <div>
+                <h1 class="h5 mb-1">{{ _('You are booked') }}</h1>
+                <p class="mb-0 small">{{ booking.hotel.name }} {{ _('has confirmed your stay. Show this booking ID at check-in.') }}</p>
+            </div>
+        </div>
+    {% elif status == 'cancelled' %}
+        <div class="vk-status-banner is-cancelled mb-4" role="status">
+            <div class="ico"><i class="fas fa-circle-xmark"></i></div>
+            <div>
+                <h1 class="h5 mb-1">{{ _('This booking was cancelled') }}</h1>
+                <p class="mb-0 small">{{ _('No charge applies. You can search again for other dates or stays.') }}</p>
+            </div>
+        </div>
+    {% elif status == 'completed' %}
+        <div class="vk-status-banner is-confirmed mb-4" role="status">
+            <div class="ico"><i class="fas fa-flag-checkered"></i></div>
+            <div>
+                <h1 class="h5 mb-1">{{ _('Stay completed') }}</h1>
+                <p class="mb-0 small">{{ _('Thanks for staying. A quick review helps other travellers.') }}</p>
+            </div>
+        </div>
+    {% else %}
+        <div class="vk-status-banner is-pending mb-4" role="status">
+            <div class="ico"><i class="fas fa-hourglass-half"></i></div>
+            <div>
+                <h1 class="h5 mb-1">{{ _('Request sent — waiting for the hotel') }}</h1>
+                <p class="mb-0 small">{{ _('Your rooms are held. We will update this page and your dashboard as soon as the hotel confirms.') }}</p>
+            </div>
+        </div>
+    {% endif %}
+
+    <article class="vk-ticket" aria-labelledby="ticketRef">
+        <div class="vk-ticket-head">
+            <div>
+                <div class="vk-eyebrow mb-1">{{ _('Booking ID') }}</div>
+                <div class="d-flex align-items-center gap-2">
+                    <span class="vk-ticket-ref" id="ticketRef">{{ booking.booking_reference }}</span>
+                    <button type="button" class="btn btn-sm btn-outline-secondary no-print" data-copy="{{ booking.booking_reference }}" aria-label="{{ _('Copy booking ID') }}">
+                        <i class="far fa-copy"></i>
+                    </button>
                 </div>
-                <h1 class="text-success">Booking Confirmed!</h1>
-                <p class="lead text-muted">Your hotel booking has been successfully confirmed.</p>
+                <small class="text-muted">{{ _('Booked on') }} {{ booking.created_at.strftime('%d %b %Y') }}</small>
+            </div>
+            <div class="text-end">
+                {% set badge = {'confirmed': 'success', 'completed': 'success', 'cancelled': 'danger'}.get(status, 'warning') %}
+                <span class="badge bg-{{ badge }}">{{ status|title }}</span>
+                <div class="small text-muted mt-1">{{ _('Payment') }}: {{ (booking.payment_status or 'pending')|title }}</div>
+            </div>
+        </div>
+
+        <div class="vk-ticket-tear" aria-hidden="true"><span></span></div>
+
+        <div class="vk-ticket-body">
+            <h2 class="h5 mb-0">{{ booking.hotel.name }}</h2>
+            <p class="small text-muted mb-3"><i class="fas fa-location-dot me-1"></i>{{ booking.hotel.address }}, {{ booking.hotel.city }}</p>
+
+            <div class="vk-journey mb-4">
+                <div class="end">
+                    <small>{{ _('Check-in') }}</small>
+                    <strong>{{ booking.check_in.strftime('%a, %d %b') }}</strong>
+                    <span>{{ _('from 2:00 PM') }}</span>
+                </div>
+                <div class="mid">
+                    {{ nights }} {{ _('night') if nights == 1 else _('nights') }}
+                    <span class="line"></span>
+                    <i class="fas fa-moon" aria-hidden="true"></i>
+                </div>
+                <div class="end text-end">
+                    <small>{{ _('Check-out') }}</small>
+                    <strong>{{ booking.check_out.strftime('%a, %d %b') }}</strong>
+                    <span>{{ _('by 11:00 AM') }}</span>
+                </div>
             </div>
 
-            <!-- Booking Details Card -->
-            <div class="card shadow-sm">
-                <div class="card-header bg-success text-white">
-                    <h4 class="mb-0">
-                        <i class="fas fa-receipt me-2"></i>
-                        Booking Details
-                    </h4>
-                </div>
-                <div class="card-body">
-                    <div class="row">
-                        <div class="col-md-6">
-                            <h6 class="text-muted">Booking Reference</h6>
-                            <p class="h5 text-primary">{{ booking.booking_reference }}</p>
-                            
-                            <h6 class="text-muted mt-3">Hotel</h6>
-                            <p class="h6">{{ booking.hotel.name }}</p>
-                            <p class="text-muted">{{ booking.hotel.address }}, {{ booking.hotel.city }}</p>
-                            
-                            <h6 class="text-muted mt-3">Contact</h6>
-                            <p class="mb-1">{{ booking.hotel.phone }}</p>
-                            <p class="mb-0">{{ booking.hotel.email }}</p>
-                        </div>
-                        <div class="col-md-6">
-                            <h6 class="text-muted">Check-in Date</h6>
-                            <p class="h6">{{ booking.check_in.strftime('%B %d, %Y') }}</p>
-                            
-                            <h6 class="text-muted mt-3">Check-out Date</h6>
-                            <p class="h6">{{ booking.check_out.strftime('%B %d, %Y') }}</p>
-                            
-                            <h6 class="text-muted mt-3">Duration</h6>
-                            <p class="h6">{{ (booking.check_out - booking.check_in).days }} night{{ 's' if (booking.check_out - booking.check_in).days > 1 else '' }}</p>
-                            
-                            <h6 class="text-muted mt-3">Guests</h6>
-                            <p class="h6">{{ booking.guests }} guest{{ 's' if booking.guests > 1 else '' }}</p>
-                        </div>
-                    </div>
-                    
-                    <hr>
-                    
-                    <div class="row">
-                        <div class="col-md-6">
-                            <h6 class="text-muted">Rooms</h6>
-                            <p class="h6">{{ booking.rooms }} room{{ 's' if booking.rooms > 1 else '' }}</p>
-                            
-                            <h6 class="text-muted mt-3">Status</h6>
-                            <span class="badge bg-success">{{ booking.status.title() }}</span>
-                        </div>
-                        <div class="col-md-6">
-                            <h6 class="text-muted">Payment Status</h6>
-                            <span class="badge bg-success">{{ booking.payment_status.title() }}</span>
-                            
-                            <h6 class="text-muted mt-3">Total Amount</h6>
-                            <p class="h5 text-success">${{ "%.2f"|format(booking.total_amount) }}</p>
-                        </div>
-                    </div>
-                    
-                    {% if booking.special_requests %}
-                    <hr>
-                    <h6 class="text-muted">Special Requests</h6>
-                    <p class="text-muted">{{ booking.special_requests }}</p>
-                    {% endif %}
-                </div>
+            <div class="vk-kv mb-4">
+                <div><small>{{ _('Room') }}</small><strong>{{ booking.room_type.name if booking.room_type else _('Standard') }}</strong></div>
+                <div><small>{{ _('Rooms') }}</small><strong>{{ booking.rooms }}</strong></div>
+                <div><small>{{ _('Guests') }}</small><strong>{{ booking.guests }}</strong></div>
+                <div><small>{{ _('Lead guest') }}</small><strong>{{ booking.user.first_name }} {{ booking.user.last_name }}</strong></div>
             </div>
 
-            <!-- Important Information -->
-            <div class="card mt-4">
-                <div class="card-header">
-                    <h5 class="mb-0">
-                        <i class="fas fa-info-circle me-2"></i>
-                        Important Information
-                    </h5>
+            {% if booking.special_requests %}
+                <div class="p-3 rounded mb-4" style="background: var(--vk-canvas);">
+                    <small class="vk-eyebrow d-block mb-1">{{ _('Your requests') }}</small>
+                    <span class="small">{{ booking.special_requests }}</span>
                 </div>
-                <div class="card-body">
-                    <ul class="list-unstyled">
-                        <li class="mb-2">
-                            <i class="fas fa-check text-success me-2"></i>
-                            Please arrive at the hotel on your check-in date
-                        </li>
-                        <li class="mb-2">
-                            <i class="fas fa-check text-success me-2"></i>
-                            Bring a valid ID for check-in
-                        </li>
-                        <li class="mb-2">
-                            <i class="fas fa-check text-success me-2"></i>
-                            Check-in time is typically 3:00 PM
-                        </li>
-                        <li class="mb-2">
-                            <i class="fas fa-check text-success me-2"></i>
-                            Check-out time is typically 11:00 AM
-                        </li>
-                        <li class="mb-0">
-                            <i class="fas fa-check text-success me-2"></i>
-                            Keep your booking reference for any inquiries
-                        </li>
+            {% endif %}
+
+            <div class="vk-total">
+                <span class="fw-semibold">{{ _('Total') }} <span class="small text-muted fw-normal">({{ _('taxes included') }})</span></span>
+                <span class="amount">{{ booking.total_amount|inr }}</span>
+            </div>
+        </div>
+    </article>
+
+    <div class="row g-3 mt-2">
+        <div class="col-md-6">
+            <div class="card h-100">
+                <div class="card-body small">
+                    <h3 class="h6">{{ _('Contact the hotel') }}</h3>
+                    <div class="d-grid gap-1">
+                        <a href="tel:{{ booking.hotel.phone|replace(' ', '') }}"><i class="fas fa-phone me-2"></i>{{ booking.hotel.phone }}</a>
+                        <a href="mailto:{{ booking.hotel.email }}?subject={{ ('Booking ' ~ booking.booking_reference)|urlencode }}"><i class="fas fa-envelope me-2"></i>{{ booking.hotel.email }}</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card h-100">
+                <div class="card-body small">
+                    <h3 class="h6">{{ _('Before you go') }}</h3>
+                    <ul class="mb-0 ps-3 text-muted">
+                        <li>{{ _('Carry a government photo ID for every adult') }}</li>
+                        <li>{{ _('Quote your booking ID for any changes') }}</li>
                     </ul>
                 </div>
             </div>
-
-            <!-- Action Buttons -->
-            <div class="text-center mt-4">
-                <a href="{{ url_for('user_dashboard') }}" class="btn btn-primary me-3">
-                    <i class="fas fa-tachometer-alt me-2"></i>
-                    View Dashboard
-                </a>
-                <a href="{{ url_for('hotels') }}" class="btn btn-outline-primary me-3">
-                    <i class="fas fa-search me-2"></i>
-                    Find More Hotels
-                </a>
-                <button onclick="window.print()" class="btn btn-outline-secondary">
-                    <i class="fas fa-print me-2"></i>
-                    Print Confirmation
-                </button>
-            </div>
         </div>
     </div>
-</div>
 
-<!-- Print Styles -->
-<style>
-@media print {
-    .btn, .card-header, .text-center .btn {
-        display: none !important;
-    }
-    .container {
-        max-width: none !important;
-    }
-    .card {
-        border: 1px solid #000 !important;
-        box-shadow: none !important;
-    }
-}
-</style>
+    <div class="d-flex flex-wrap gap-2 justify-content-center mt-4 no-print">
+        <a href="{{ url_for('user_dashboard') }}" class="btn btn-primary"><i class="fas fa-suitcase me-2"></i>{{ _('My trips') }}</a>
+        <a href="{{ url_for('vehicle_rentals', search=booking.hotel.city) }}" class="btn btn-outline-primary"><i class="fas fa-car-side me-2"></i>{{ _('Add a ride in') }} {{ booking.hotel.city }}</a>
+        <button type="button" onclick="window.print()" class="btn btn-outline-secondary"><i class="fas fa-print me-2"></i>{{ _('Print') }}</button>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.querySelectorAll('[data-copy]').forEach(btn => btn.addEventListener('click', async () => {
+    try {
+        await navigator.clipboard.writeText(btn.dataset.copy);
+        window.VoyagerKit && VoyagerKit.showToast({{ _('Booking ID copied')|tojson }}, 'success');
+    } catch (e) { /* clipboard blocked */ }
+}));
+</script>
 {% endblock %}

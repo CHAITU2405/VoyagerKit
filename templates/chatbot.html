@@ -1,9 +1,9 @@
 <!-- Chatbot Floating Interface -->
 <div id="chatbot-container" class="chatbot-container">
     <!-- Chatbot Toggle Button -->
-    <div id="chatbot-toggle" class="chatbot-toggle">
-        <i class="fas fa-comments"></i>
-    </div>
+    <button type="button" id="chatbot-toggle" class="chatbot-toggle" aria-label="{{ _('Open booking assistant') }}" aria-controls="chatbot-window" aria-expanded="false">
+        <i class="fas fa-comments" aria-hidden="true"></i>
+    </button>
     
     <!-- Chatbot Window -->
     <div id="chatbot-window" class="chatbot-window">
@@ -72,15 +72,16 @@
 .chatbot-container {
     position: fixed;
     bottom: 20px;
-    left: 20px;
+    right: 20px;
     z-index: 1000;
-    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    font-family: inherit;
 }
 
 .chatbot-toggle {
-    width: 60px;
-    height: 60px;
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    border: 0;
+    width: 56px;
+    height: 56px;
+    background: linear-gradient(135deg, var(--vk-primary) 0%, var(--vk-primary-700) 100%);
     border-radius: 50%;
     display: flex;
     align-items: center;
@@ -99,10 +100,10 @@
 
 .chatbot-window {
     position: absolute;
-    bottom: 80px;
-    left: 0;
-    width: 350px;
-    height: 500px;
+    bottom: 72px;
+    right: 0;
+    width: min(360px, calc(100vw - 32px));
+    height: min(520px, calc(100vh - 140px));
     background: white;
     border-radius: 15px;
     box-shadow: 0 10px 30px rgba(0,0,0,0.3);
@@ -128,7 +129,7 @@
 }
 
 .chatbot-header {
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    background: linear-gradient(135deg, var(--vk-primary) 0%, var(--vk-primary-700) 100%);
     color: white;
     padding: 15px 20px;
     display: flex;
@@ -189,7 +190,7 @@
 }
 
 .user-message .message-content {
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    background: linear-gradient(135deg, var(--vk-primary) 0%, var(--vk-primary-700) 100%);
     color: white;
 }
 
@@ -218,14 +219,14 @@
 }
 
 .chatbot-option-btn:hover {
-    border-color: #667eea;
+    border-color: var(--vk-primary);
     background: #f8f9ff;
     transform: translateY(-2px);
     box-shadow: 0 4px 10px rgba(102, 126, 234, 0.2);
 }
 
 .chatbot-option-btn i {
-    color: #667eea;
+    color: var(--vk-primary);
 }
 
 .chatbot-input {
@@ -245,7 +246,7 @@
 
 .chatbot-input input:focus {
     outline: none;
-    border-color: #667eea;
+    border-color: var(--vk-primary);
 }
 
 .chatbot-input button {
@@ -253,7 +254,7 @@
     height: 40px;
     border-radius: 50%;
     border: none;
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    background: linear-gradient(135deg, var(--vk-primary) 0%, var(--vk-primary-700) 100%);
     color: white;
     cursor: pointer;
     transition: transform 0.3s ease;
@@ -269,7 +270,7 @@
     width: 20px;
     height: 20px;
     border: 3px solid #f3f3f3;
-    border-top: 3px solid #667eea;
+    border-top: 3px solid var(--vk-primary);
     border-radius: 50%;
     animation: spin 1s linear infinite;
 }
@@ -297,10 +298,14 @@
     }
 }
 
+@media (max-width: 991.98px) {
+    body.vk-has-mobile-bar .chatbot-container { bottom: 96px; }
+}
+
 @media (max-width: 480px) {
     .chatbot-container {
-        bottom: 10px;
-        left: 10px;
+        bottom: 12px;
+        right: 12px;
     }
     
     .chatbot-window {
@@ -369,11 +374,13 @@ class TourismChatbot {
     
     openChatbot() {
         document.getElementById('chatbot-window').classList.add('active');
+        document.getElementById('chatbot-toggle').setAttribute('aria-expanded', 'true');
         this.isOpen = true;
     }
     
     closeChatbot() {
         document.getElementById('chatbot-window').classList.remove('active');
+        document.getElementById('chatbot-toggle').setAttribute('aria-expanded', 'false');
         this.isOpen = false;
     }
     

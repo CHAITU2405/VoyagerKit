@@ -1,0 +1,77 @@
+{# Shared vehicle card for the rentals listing and the fleet page. #}
+{% set VEHICLE_TYPES = {
+    'car': ('Car', 'fa-car-side'), 'bike': ('Bike', 'fa-motorcycle'), 'scooty': ('Scooter', 'fa-motorcycle'),
+    'bicycle': ('Bicycle', 'fa-bicycle'), 'mini_van': ('Mini van', 'fa-van-shuttle'), 'jeep': ('Jeep', 'fa-truck-pickup')
+} %}
+
+{% macro type_label(t) -%}{{ VEHICLE_TYPES.get(t, (t|replace('_', ' ')|title, 'fa-car'))[0] }}{%- endmacro %}
+{% macro type_icon(t) -%}{{ VEHICLE_TYPES.get(t, ('', 'fa-car'))[1] }}{%- endmacro %}
+
+{% macro vehicle_card(v, availability={}, days=None, pickup_date='', return_date='', show_fleet=True) %}
+    {% set images = v.images|from_json if v.images else [] %}
+    {% set left = availability.get(v.id) if availability else None %}
+    {% set trip = {} %}
+    {% if pickup_date %}{% set _x = trip.update({'pickup_date': pickup_date}) %}{% endif %}
+    {% if return_date %}{% set _x = trip.update({'return_date': return_date}) %}{% endif %}
+    {% set book_url = url_for('book_vehicle', vehicle_id=v.id, **trip) %}
+    {% set fleet = v.rental_company %}
+    <article class="vk-vehicle vk-reveal {{ 'is-soldout' if left == 0 }}">
+        <div class="vk-vehicle-media">
+            {% if images and images[0] %}
+                <img src="{{ images[0]|media }}" alt="{{ v.make }} {{ v.model }}" loading="lazy">
+            {% else %}
+                <div class="vk-media-fallback"><i class="fas {{ type_icon(v.vehicle_type) }}"></i></div>
+            {% endif %}
+            <span class="badge bg-light vk-badge-float"><i class="fas {{ type_icon(v.vehicle_type) }} me-1"></i>{{ type_label(v.vehicle_type) }}</span>
+        </div>
+        <div class="vk-vehicle-body">
+            <h3>{{ v.make }} {{ v.model }} <span class="text-muted fw-normal small">{{ v.year }}</span></h3>
+            {% if show_fleet and fleet %}
+                <div class="vk-vehicle-fleet">
+                    <i class="fas fa-store" aria-hidden="true"></i>
+                    <a href="{{ url_for('vehicle_rental_detail', rental_id=fleet.id, **trip) }}">{{ fleet.name }}</a>
+                    <span>· {{ fleet.city }}</span>
+                    {% if fleet.rating > 0 %}<span class="vk-rating ms-1" style="font-size:.72rem; padding:.05rem .4rem;"><i class="fas fa-star"></i>{{ "%.1f"|format(fleet.rating) }}</span>{% endif %}
+                </div>
+            {% endif %}
+            <ul class="vk-specs">
+                <li><i class="fas fa-user-group"></i>{{ v.seating_capacity }} {{ _('seat') if v.seating_capacity == 1 else _('seats') }}</li>
+                <li><i class="fas fa-gears"></i>{{ v.transmission|title }}</li>
+                <li><i class="fas {{ 'fa-bolt' if v.fuel_type == 'electric' else 'fa-gas-pump' }}"></i>{{ v.fuel_type|title }}</li>
+                {% if v.mileage and v.mileage|trim not in ('-', '—', 'N/A', 'NA') %}<li><i class="fas fa-gauge"></i>{{ v.mileage }}</li>{% endif %}
+                {% if v.luggage_capacity %}<li><i class="fas fa-suitcase"></i>{{ v.luggage_capacity }}</li>{% endif %}
+            </ul>
+            {% if v.features %}
+                {% set features = v.features|from_json %}
+                <div class="vk-tags">
+                    {% for f in features[:3] %}<span class="vk-tag">{{ f }}</span>{% endfor %}
+                    {% if features|length > 3 %}<span class="vk-tag">+{{ features|length - 3 }}</span>{% endif %}
+                </div>
+            {% endif %}
+            <div class="vk-vehicle-foot">
+                <div>
+                    <div class="vk-price">{{ v.price_per_day|inr }}<small> / {{ _('day') }}</small></div>
+                    {% if days and left %}
+                        <div class="small text-muted">{{ (v.price_per_day * days)|inr }} {{ _('for') }} {{ days }} {{ _('day') if days == 1 else _('days') }}</div>
+                    {% elif v.price_per_hour %}
+                        <div class="small text-muted">{{ v.price_per_hour|inr }} / {{ _('hour') }}</div>
+                    {% endif %}
+                    {% if left is not none %}
+                        {% if left == 0 %}<div class="vk-left is-none">{{ _('Booked out for your dates') }}</div>
+                        {% elif left <= 2 %}<div class="vk-left is-low">{{ _('Only') }} {{ left }} {{ _('left') }}</div>
+                        {% else %}<div class="vk-left is-ok"><i class="fas fa-circle-check me-1"></i>{{ _('Available') }}</div>{% endif %}
+                    {% endif %}
+                </div>
+                {% if left == 0 %}
+                    <button class="btn btn-outline-secondary btn-sm" disabled>{{ _('Unavailable') }}</button>
+                {% elif not current_user.is_authenticated %}
+                    <a href="{{ url_for('login', next=book_url) }}" class="btn btn-primary btn-sm">{{ _('Book') }}</a>
+                {% elif current_user.role == 'user' %}
+                    <a href="{{ book_url }}" class="btn btn-primary btn-sm">{{ _('Book') }}</a>
+                {% else %}
+                    <span class="small text-muted text-end">{{ _('Traveller accounts book') }}</span>
+                {% endif %}
+            </div>
+        </div>
+    </article>
+{% endmacro %}

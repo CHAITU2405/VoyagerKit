@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}{{ _('Hotel Dashboard - TourismHub') }}{% endblock %}
+{% block title %}{{ _('Hotel Dashboard - VoyagerKit') }}{% endblock %}
 
 {% block content %}
 <div class="container py-4">
@@ -64,7 +64,7 @@
             <div class="card dashboard-card text-center">
                 <div class="card-body">
                     <div class="dashboard-stat">
-                        <div class="number">${{ "%.2f"|format(bookings|sum(attribute='total_amount')) }}</div>
+                        <div class="number">{{ (bookings|sum(attribute='total_amount'))|inr }}</div>
                         <div class="label">Total Revenue</div>
                     </div>
                 </div>
@@ -173,7 +173,7 @@
                                             <td>{{ booking.check_in.strftime('%b %d, %Y') }}</td>
                                             <td>{{ booking.check_out.strftime('%b %d, %Y') }}</td>
                                             <td>{{ booking.rooms }}</td>
-                                            <td>${{ "%.2f"|format(booking.total_amount) }}</td>
+                                            <td>{{ (booking.total_amount)|inr }}</td>
                                             <td>
                                                 <span class="badge badge-{{ booking.status }}">
                                                     {{ booking.status.title() }}
@@ -251,7 +251,7 @@
                                                         {% endif %}
                                                     {% endfor %}
                         </p>
-                        <p><strong>Price per Night:</strong> ${{ "%.2f"|format(hotel.price_per_night) }}</p>
+                        <p><strong>Price per Night:</strong> {{ (hotel.price_per_night)|inr }}</p>
                         <p><strong>Total Rooms:</strong> {{ hotel.total_rooms }}</p>
                         <p><strong>Available Rooms:</strong> {{ hotel.available_rooms }}</p>
                         <p><strong>Status:</strong> 
@@ -327,7 +327,7 @@
                         <p><strong>Duration:</strong> {{ (booking.check_out - booking.check_in).days }} nights</p>
                         <p><strong>Rooms:</strong> {{ booking.rooms }}</p>
                         <p><strong>Guests:</strong> {{ booking.guests }}</p>
-                        <p><strong>Total Amount:</strong> ${{ "%.2f"|format(booking.total_amount) }}</p>
+                        <p><strong>Total Amount:</strong> {{ (booking.total_amount)|inr }}</p>
                         <p><strong>Status:</strong> 
                             <span class="badge badge-{{ booking.status }}">{{ booking.status.title() }}</span>
                         </p>

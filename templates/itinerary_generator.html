@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}{{ _('Comprehensive Travel Planner - TourismHub') }}{% endblock %}
+{% block title %}{{ _('Comprehensive Travel Planner - VoyagerKit') }}{% endblock %}
 
 {% block content %}
 <div class="container py-5">
@@ -164,18 +164,18 @@
 }
 
 .form-control:focus {
-    border-color: #007bff;
+    border-color: var(--vk-primary);
     box-shadow: 0 0 0 0.2rem rgba(0, 123, 255, 0.25);
 }
 
 .btn-primary {
-    background: linear-gradient(45deg, #007bff, #0056b3);
+    background: linear-gradient(45deg, var(--vk-primary), var(--vk-primary-700));
     border: none;
     transition: all 0.3s ease;
 }
 
 .btn-primary:hover {
-    background: linear-gradient(45deg, #0056b3, #004085);
+    background: linear-gradient(45deg, var(--vk-primary-700), var(--vk-primary-700));
     transform: translateY(-2px);
     box-shadow: 0 4px 8px rgba(0, 123, 255, 0.3);
 }

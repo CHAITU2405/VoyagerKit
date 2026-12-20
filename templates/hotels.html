@@ -1,312 +1,250 @@
 {% extends "base.html" %}
 
-{% block title %}{{ _('Hotels - TourismHub') }}{% endblock %}
+{% block title %}{{ (_('Hotels in') ~ ' ' ~ (search or selected_city)|title) if (search or selected_city) else _('Hotels') }} - VoyagerKit{% endblock %}
+
+{% macro hotels_url(overrides={}, drop=[]) -%}
+    {%- set args = request.args.to_dict(flat=False) -%}
+    {%- for k in drop %}{% set _x = args.pop(k, None) %}{% endfor -%}
+    {%- for k, v in overrides.items() %}{% set _x = args.update({k: v}) %}{% endfor -%}
+    {{ url_for('hotels', **args) }}
+{%- endmacro %}
 
 {% block content %}
-<div class="container-fluid py-4">
-    <div class="row">
-        <!-- Filters Sidebar -->
-        <div class="col-lg-3">
-            <div class="card shadow-sm sticky-top" style="top: 20px;">
-                <div class="card-header">
-                    <h5 class="mb-0">
-                        <i class="fas fa-filter me-2"></i>
-                        {{ _('Filters') }}
-                    </h5>
+{% set trip = {} %}
+{% for key in ['check_in', 'check_out', 'guests'] %}
+    {% if request.args.get(key) %}{% set _x = trip.update({key: request.args.get(key)}) %}{% endif %}
+{% endfor %}
+{% set place = search or selected_city %}
+{% set has_filters = search or selected_city or min_price or max_price or min_rating or selected_amenities %}
+
+<header class="vk-page-head mb-4">
+    <div class="container">
+        <nav class="vk-breadcrumb" aria-label="{{ _('Breadcrumb') }}">
+            <a href="{{ url_for('index') }}">{{ _('Home') }}</a><span class="sep">/</span><span>{{ _('Hotels') }}</span>
+        </nav>
+        <h1>{% if place %}{{ _('Stays in') }} {{ place|title }}{% else %}{{ _('All stays') }}{% endif %}</h1>
+        <p>
+            {% if trip.check_in and trip.check_out %}
+                <i class="far fa-calendar me-1"></i>{{ trip.check_in }} → {{ trip.check_out }}
+                {% if trip.guests %}<span class="mx-2">·</span><i class="fas fa-user-group me-1"></i>{{ trip.guests }} {{ _('guests') }}{% endif %}
+            {% else %}
+                {{ _('Pick your dates on a hotel to see live room availability.') }}
+            {% endif %}
+        </p>
+    </div>
+</header>
+
+<div class="container">
+    <div class="row g-4">
+        <!-- Filters -->
+        <aside class="col-lg-3">
+            <div class="offcanvas-lg offcanvas-start" tabindex="-1" id="filtersPanel" aria-labelledby="filtersTitle">
+                <div class="offcanvas-header border-bottom">
+                    <h2 class="offcanvas-title h5" id="filtersTitle">{{ _('Filters') }}</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#filtersPanel" aria-label="{{ _('Close') }}"></button>
                 </div>
-                <div class="card-body">
-                    <form method="GET" action="{{ url_for('hotels') }}" id="filterForm">
-                        <!-- Search -->
-                        <div class="mb-3">
-                            <label class="form-label">{{ _('Search') }}</label>
-                            <input type="text" class="form-control" name="search" 
-                                   placeholder="{{ _('Hotel name, city...') }}" value="{{ search }}">
-                        </div>
+                <div class="offcanvas-body d-block p-3 p-lg-0">
+                    <form method="GET" action="{{ url_for('hotels') }}" id="filterForm" class="card vk-filters vk-summary">
+                        <div class="card-body">
+                            {% for key, value in trip.items() %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+                            <input type="hidden" name="sort_by" value="{{ sort_by }}">
+                            <input type="hidden" name="sort_order" value="{{ sort_order }}">
 
-                        <!-- Price Range -->
-                        <div class="mb-3">
-                            <label class='form-label'>{{ _('Price Range (per night)') }}</label>
-                            <div class="row">
-                                <div class="col-6">
-                                    <input type="number" class="form-control" name="min_price" 
-                                           placeholder="{{ _('Min') }}" value="{{ min_price or '' }}">
-                                </div>
-                                <div class="col-6">
-                                    <input type="number" class="form-control" name="max_price" 
-                                           placeholder="{{ _('Max') }}" value="{{ max_price or '' }}">
+                            <div class="vk-filter-group">
+                                <label class="form-label" for="f-search">{{ _('Search') }}</label>
+                                <div class="input-group">
+                                    <span class="input-group-text"><i class="fas fa-magnifying-glass"></i></span>
+                                    <input type="search" class="form-control" id="f-search" name="search"
+                                           placeholder="{{ _('City, area or hotel') }}" value="{{ search }}">
                                 </div>
                             </div>
-                        </div>
 
-                        <!-- Star Rating -->
-                        <div class="mb-3">
-                            <label class='form-label'>{{ _('Minimum Rating') }}</label>
-                            <select class="form-control" name="min_rating">
-                                <option value="">{{ _('Any Rating') }}</option>
-                                <option value="5" {% if min_rating == 5 %}selected{% endif %}>{{ _('5 Stars') }}</option>
-                                <option value="4" {% if min_rating == 4 %}selected{% endif %}>{{ _('4+ Stars') }}</option>
-                                <option value="3" {% if min_rating == 3 %}selected{% endif %}>{{ _('3+ Stars') }}</option>
-                                <option value="2" {% if min_rating == 2 %}selected{% endif %}>{{ _('2+ Stars') }}</option>
-                            </select>
-                        </div>
-
-                        <!-- City -->
-                        <div class="mb-3">
-                            <label class='form-label'>{{ _('City') }}</label>
-                            <select class="form-control" name="city">
-                                <option value="">{{ _('All Cities') }}</option>
-                                {% for city in cities %}
-                                    <option value="{{ city }}" {% if selected_city == city %}selected{% endif %}>
-                                        {{ city }}
-                                    </option>
-                                {% endfor %}
-                            </select>
-                        </div>
-
-                        <!-- Amenities -->
-                        {% if all_amenities %}
-                        <div class="mb-3">
-                            <label class='form-label'>{{ _('Amenities') }}</label>
-                            {% for amenity in all_amenities %}
-                            <div class="form-check">
-                                <input class="form-check-input" type="checkbox" name="amenities" 
-                                       value="{{ amenity }}" id="amenity_{{ loop.index }}"
-                                       {% if amenity in selected_amenities %}checked{% endif %}>
-                                <label class="form-check-label" for="amenity_{{ loop.index }}">
-                                    {{ amenity }}
-                                </label>
+                            {% if cities %}
+                            <div class="vk-filter-group">
+                                <label class="form-label" for="f-city">{{ _('City') }}</label>
+                                <select class="form-select" id="f-city" name="city" data-autosubmit>
+                                    <option value="">{{ _('All cities') }}</option>
+                                    {% for city in cities|sort %}
+                                        <option value="{{ city }}" {% if selected_city == city %}selected{% endif %}>{{ city }}</option>
+                                    {% endfor %}
+                                </select>
                             </div>
-                            {% endfor %}
-                        </div>
-                        {% endif %}
+                            {% endif %}
 
-                        <!-- Sort By -->
-                        <div class="mb-3">
-                            <label class='form-label'>{{ _('Sort By') }}</label>
-                            <select class="form-control" name="sort_by">
-                                <option value="name" {% if sort_by == 'name' %}selected{% endif %}>{{ _('Name') }}</option>
-                                <option value="price" {% if sort_by == 'price' %}selected{% endif %}>{{ _('Price') }}</option>
-                                <option value="rating" {% if sort_by == 'rating' %}selected{% endif %}>{{ _('Rating') }}</option>
-                            </select>
-                        </div>
+                            <div class="vk-filter-group">
+                                <span class="form-label d-block">{{ _('Price per night (₹)') }}</span>
+                                <div class="row g-2">
+                                    <div class="col-6">
+                                        <label class="visually-hidden" for="f-min">{{ _('Minimum price') }}</label>
+                                        <input type="number" class="form-control" id="f-min" name="min_price" min="0" step="100"
+                                               placeholder="{{ _('Min') }}" value="{{ min_price|int if min_price is not none else '' }}">
+                                    </div>
+                                    <div class="col-6">
+                                        <label class="visually-hidden" for="f-max">{{ _('Maximum price') }}</label>
+                                        <input type="number" class="form-control" id="f-max" name="max_price" min="0" step="100"
+                                               placeholder="{{ _('Max') }}" value="{{ max_price|int if max_price is not none else '' }}">
+                                    </div>
+                                </div>
+                                <div class="d-flex flex-wrap gap-1 mt-2">
+                                    {% for lo, hi, label in [(None, 2500, _('Under ₹2,500')), (2500, 5000, '₹2,500–5,000'), (5000, None, '₹5,000+')] %}
+                                        <button type="button" class="vk-chip" data-price-min="{{ lo or '' }}" data-price-max="{{ hi or '' }}">{{ label }}</button>
+                                    {% endfor %}
+                                </div>
+                            </div>
 
-                        <div class="mb-3">
-                            <select class="form-control" name="sort_order">
-                                <option value="asc" {% if sort_order == 'asc' %}selected{% endif %}>{{ _('Ascending') }}</option>
-                                <option value="desc" {% if sort_order == 'desc' %}selected{% endif %}>{{ _('Descending') }}</option>
-                            </select>
-                        </div>
+                            <fieldset class="vk-filter-group">
+                                <legend class="form-label vk-legend">{{ _('Guest rating') }}</legend>
+                                <div class="vk-rating-opts">
+                                    {% set current_rating = min_rating|string if min_rating else '' %}
+                                    {% for value, label in [('', _('Any')), ('3', '3+'), ('4', '4+'), ('5', '5')] %}
+                                        <label>
+                                            <input type="radio" name="min_rating" value="{{ value }}" data-autosubmit
+                                                   {% if current_rating == value %}checked{% endif %}>
+                                            <span class="vk-chip">{% if value %}<i class="fas fa-star" style="color: var(--vk-accent)"></i>{% endif %}{{ label }}</span>
+                                        </label>
+                                    {% endfor %}
+                                </div>
+                            </fieldset>
 
-                        <button type="submit" class="btn btn-primary w-100">
-                            <i class="fas fa-search me-2"></i>
-                            {{ _('Apply Filters') }}
-                        </button>
-                        
-                        <a href="{{ url_for('hotels') }}" class="btn btn-outline-secondary w-100 mt-2">
-                            <i class="fas fa-times me-2"></i>
-                            {{ _('Clear Filters') }}
-                        </a>
+                            {% if all_amenities %}
+                            <fieldset class="vk-filter-group">
+                                <legend class="form-label vk-legend">{{ _('Amenities') }}</legend>
+                                <div class="vk-amenity-list">
+                                    {% for amenity in all_amenities %}
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" name="amenities" value="{{ amenity }}"
+                                               id="amenity_{{ loop.index }}" data-autosubmit {% if amenity in selected_amenities %}checked{% endif %}>
+                                        <label class="form-check-label" for="amenity_{{ loop.index }}">{{ amenity }}</label>
+                                    </div>
+                                    {% endfor %}
+                                </div>
+                            </fieldset>
+                            {% endif %}
+
+                            <div class="d-grid gap-2 pt-2">
+                                <button type="submit" class="btn btn-primary">{{ _('Show results') }}</button>
+                                {% if has_filters %}
+                                    <a href="{{ url_for('hotels', **trip) }}" class="btn btn-outline-secondary">{{ _('Clear all') }}</a>
+                                {% endif %}
+                            </div>
+                        </div>
                     </form>
                 </div>
             </div>
-        </div>
+        </aside>
 
-        <!-- Hotels List -->
-        <div class="col-lg-9">
-            <!-- Results Header -->
-            <div class="d-flex justify-content-between align-items-center mb-4">
-                <div>
-                    <h2>{{ _('Hotels') }}</h2>
-                    <p class="text-muted mb-0">
-                        {{ hotels|length }} {{ _('hotel') }}{{ _('s') if hotels|length != 1 else '' }} {{ _('found') }}
-                        {% if search or selected_city or min_price or max_price or min_rating or selected_amenities %}
-                            {{ _('with your filters') }}
-                        {% endif %}
-                    </p>
+        <!-- Results -->
+        <section class="col-lg-9" aria-labelledby="resultsCount">
+            <div class="vk-toolbar">
+                <div class="d-flex align-items-center gap-2">
+                    <button class="btn btn-outline-secondary btn-sm d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#filtersPanel" aria-controls="filtersPanel">
+                        <i class="fas fa-sliders me-1"></i>{{ _('Filters') }}
+                    </button>
+                    <h2 class="count h6 mb-0" id="resultsCount">{{ hotels|length }} {{ _('stay') if hotels|length == 1 else _('stays') }}{% if place %} {{ _('in') }} {{ place|title }}{% endif %}</h2>
                 </div>
-                <div class="d-flex align-items-center">
-                    <span class="me-2">{{ _('Sort:') }}</span>
-                    <select class="form-control" style="width: auto;" onchange="updateSorting(this.value)">
-                        <option value="name_asc" {% if sort_by == 'name' and sort_order == 'asc' %}selected{% endif %}>{{ _('Name A-Z') }}</option>
-                        <option value="name_desc" {% if sort_by == 'name' and sort_order == 'desc' %}selected{% endif %}>{{ _('Name Z-A') }}</option>
-                        <option value="price_asc" {% if sort_by == 'price' and sort_order == 'asc' %}selected{% endif %}>{{ _('Price Low-High') }}</option>
-                        <option value="price_desc" {% if sort_by == 'price' and sort_order == 'desc' %}selected{% endif %}>{{ _('Price High-Low') }}</option>
-                        <option value="rating_desc" {% if sort_by == 'rating' and sort_order == 'desc' %}selected{% endif %}>{{ _('Rating High-Low') }}</option>
-                    </select>
-                </div>
+                <nav class="vk-sort" aria-label="{{ _('Sort results') }}">
+                    {% for sb, so, label in [('rating', 'desc', _('Top rated')), ('price', 'asc', _('Lowest price')), ('price', 'desc', _('Highest price')), ('name', 'asc', _('Name'))] %}
+                        {% set on = sort_by == sb and sort_order == so %}
+                        <a href="{{ hotels_url({'sort_by': sb, 'sort_order': so}) }}" class="{{ 'is-active' if on }}" {% if on %}aria-current="true"{% endif %}>{{ label }}</a>
+                    {% endfor %}
+                </nav>
             </div>
 
-            <!-- Hotels Grid -->
+            {% if has_filters %}
+            <div class="vk-applied" aria-label="{{ _('Active filters') }}">
+                {% if search %}<a class="vk-chip" href="{{ hotels_url(drop=['search']) }}">“{{ search }}” <i class="fas fa-xmark" aria-hidden="true"></i><span class="visually-hidden">{{ _('remove filter') }}</span></a>{% endif %}
+                {% if selected_city %}<a class="vk-chip" href="{{ hotels_url(drop=['city']) }}">{{ selected_city }} <i class="fas fa-xmark" aria-hidden="true"></i><span class="visually-hidden">{{ _('remove filter') }}</span></a>{% endif %}
+                {% if min_price %}<a class="vk-chip" href="{{ hotels_url(drop=['min_price']) }}">{{ _('From') }} {{ min_price|inr }} <i class="fas fa-xmark" aria-hidden="true"></i><span class="visually-hidden">{{ _('remove filter') }}</span></a>{% endif %}
+                {% if max_price %}<a class="vk-chip" href="{{ hotels_url(drop=['max_price']) }}">{{ _('Up to') }} {{ max_price|inr }} <i class="fas fa-xmark" aria-hidden="true"></i><span class="visually-hidden">{{ _('remove filter') }}</span></a>{% endif %}
+                {% if min_rating %}<a class="vk-chip" href="{{ hotels_url(drop=['min_rating']) }}">{{ min_rating }}+ <i class="fas fa-star" style="color: var(--vk-accent)" aria-hidden="true"></i> <i class="fas fa-xmark" aria-hidden="true"></i><span class="visually-hidden">{{ _('remove filter') }}</span></a>{% endif %}
+                {% for a in selected_amenities %}
+                    <a class="vk-chip" href="{{ hotels_url({'amenities': selected_amenities|reject('equalto', a)|list}) }}">{{ a }} <i class="fas fa-xmark" aria-hidden="true"></i><span class="visually-hidden">{{ _('remove filter') }}</span></a>
+                {% endfor %}
+            </div>
+            {% endif %}
+
             {% if hotels %}
-                <div class="row">
-                    {% for hotel in hotels %}
-                    <div class="col-md-6 col-lg-4 mb-4">
-                        <div class="card hotel-card h-100 shadow-sm">
-                            <!-- Hotel Image -->
-                            <div class="hotel-image-container">
-                                {% if hotel.images %}
-                                    <img src="{{ url_for('static', filename=hotel.images) }}" 
-                                         class="card-img-top" alt="{{ hotel.name }}">
-                                {% else %}
-                                    <img src="https://via.placeholder.com/300x200/007bff/ffffff?text={{ hotel.name|replace(' ', '+') }}" 
-                                         class="card-img-top" alt="{{ hotel.name }}">
-                                {% endif %}
-                                <div class="hotel-badge">
-                                    <span class="badge bg-warning">
-                                        <i class="fas fa-star"></i> {{ "%.1f"|format(hotel.rating) if hotel.rating > 0 else _('No ratings') }}
-                                    </span>
-                                </div>
-                                {% if current_user.is_authenticated %}
-                                <div class="wishlist-btn">
-                                    <a href="{{ url_for('add_to_wishlist', hotel_id=hotel.id) }}" 
-                                       class="btn btn-sm btn-outline-light" title="{{ _('Add to Wishlist') }}">
-                                        <i class="far fa-heart"></i>
-                                    </a>
-                                </div>
-                                {% endif %}
+                {% for hotel in hotels %}
+                {% set detail_url = url_for('hotel_detail', hotel_id=hotel.id, **trip) %}
+                <article class="vk-result vk-reveal">
+                    <div class="vk-result-media">
+                        {% if hotel.images %}
+                            <img src="{{ hotel.images|media }}" alt="{{ hotel.name }}" loading="lazy">
+                        {% else %}
+                            <div class="vk-media-fallback"><i class="fas fa-hotel"></i></div>
+                        {% endif %}
+                        {% if current_user.is_authenticated and current_user.role == 'user' %}
+                            <a class="vk-wish" href="{{ url_for('add_to_wishlist', hotel_id=hotel.id) }}" aria-label="{{ _('Save to wishlist') }}: {{ hotel.name }}" title="{{ _('Save to wishlist') }}">
+                                <i class="far fa-heart"></i>
+                            </a>
+                        {% endif %}
+                    </div>
+                    <div class="vk-result-body">
+                        {% if hotel.category %}<span class="badge bg-light mb-1">{{ hotel.category }}</span>{% endif %}
+                        <h3><a href="{{ detail_url }}">{{ hotel.name }}</a></h3>
+                        <div class="loc"><i class="fas fa-location-dot me-1"></i>{{ hotel.address }}, {{ hotel.city }}</div>
+                        {% if hotel.amenities %}
+                            {% set amenities = hotel.amenities|from_json %}
+                            <div class="vk-tags">
+                                {% for amenity in amenities[:4] %}<span class="vk-tag">{{ amenity }}</span>{% endfor %}
+                                {% if amenities|length > 4 %}<span class="vk-tag">+{{ amenities|length - 4 }}</span>{% endif %}
                             </div>
-
-                            <div class="card-body d-flex flex-column">
-                                <!-- Hotel Info -->
-                                <h5 class="card-title">{{ hotel.name }}</h5>
-                                <p class="text-muted small mb-2">
-                                    <i class="fas fa-map-marker-alt me-1"></i>
-                                    {{ hotel.city }}, {{ hotel.country }}
-                                </p>
-                                
-                                <!-- Amenities -->
-                                {% if hotel.amenities %}
-                                <div class="amenities mb-2">
-                                    {% set amenities = hotel.amenities|from_json %}
-                                    {% for amenity in amenities[:3] %}
-                                    <span class="badge bg-light text-dark me-1">{{ amenity }}</span>
-                                    {% endfor %}
-                                    {% if amenities|length > 3 %}
-                                    <span class="text-muted small">+{{ amenities|length - 3 }} {{ _('more') }}</span>
-                                    {% endif %}
-                                </div>
-                                {% endif %}
-
-                                <!-- Description -->
-                                <p class="card-text text-muted small flex-grow-1">
-                                    {{ hotel.description[:100] }}{% if hotel.description|length > 100 %}...{% endif %}
-                                </p>
-
-                                <!-- Price and Action -->
-                                <div class="mt-auto">
-                                    <div class="d-flex justify-content-between align-items-center mb-2">
-                                        <div>
-                                            <span class="h5 text-primary mb-0">${{ "%.0f"|format(hotel.price_per_night) }}</span>
-                                            <small class="text-muted">{{ _('/night') }}</small>
-                                        </div>
-                                        <div class="text-end">
-                                            <div class="rating">
-                                                {% for i in range(1, 6) %}
-                                                    {% if i <= hotel.rating %}
-                                                        <i class="fas fa-star text-warning"></i>
-                                                    {% else %}
-                                                        <i class="far fa-star text-warning"></i>
-                                                    {% endif %}
-                                                {% endfor %}
-                                            </div>
-                                        </div>
-                                    </div>
-                                    
-                                    <a href="{{ url_for('hotel_detail', hotel_id=hotel.id) }}" 
-                                       class="btn btn-primary w-100">
-                                        <i class="fas fa-eye me-2"></i>
-                                        {{ _('View Details') }}
-                                    </a>
-                                </div>
-                            </div>
+                        {% endif %}
+                        {% if hotel.description %}<p class="desc">{{ hotel.description }}</p>{% endif %}
+                    </div>
+                    <div class="vk-result-side">
+                        <div class="d-flex align-items-center gap-2">
+                            {% if hotel.rating > 0 %}
+                                <span class="vk-rating"><i class="fas fa-star"></i>{{ "%.1f"|format(hotel.rating) }}</span>
+                                <span class="vk-rating-text">{{ hotel.total_reviews }} {{ _('review') if hotel.total_reviews == 1 else _('reviews') }}</span>
+                            {% else %}
+                                <span class="vk-rating is-empty">{{ _('New') }}</span>
+                            {% endif %}
+                        </div>
+                        <div class="text-md-end">
+                            <div class="vk-price-from">{{ _('From') }}</div>
+                            <div class="vk-price">{{ hotel.price_per_night|inr }}<small> / {{ _('night') }}</small></div>
+                            <a href="{{ detail_url }}" class="btn btn-primary btn-sm mt-2">{{ _('See rooms') }}</a>
                         </div>
                     </div>
-                    {% endfor %}
-                </div>
+                </article>
+                {% endfor %}
             {% else %}
-                <!-- No Results -->
-                <div class="text-center py-5">
-                    <i class="fas fa-search text-muted" style="font-size: 4rem;"></i>
-                    <h3 class="mt-3">{{ _('No hotels found') }}</h3>
-                    <p class="text-muted">{{ _('Try adjusting your search criteria or filters.') }}</p>
-                    <a href="{{ url_for('hotels') }}" class="btn btn-primary">
-                        <i class="fas fa-refresh me-2"></i>
-                        {{ _('Clear All Filters') }}
-                    </a>
+                <div class="vk-empty">
+                    <div class="ico"><i class="fas fa-magnifying-glass"></i></div>
+                    <h3>{{ _('No stays match those filters') }}</h3>
+                    <p class="text-muted mb-3">{{ _('Try a nearby city, widen the price range, or remove a filter or two.') }}</p>
+                    <a href="{{ url_for('hotels', **trip) }}" class="btn btn-primary">{{ _('Clear filters') }}</a>
                 </div>
             {% endif %}
-        </div>
+        </section>
     </div>
 </div>
+{% endblock %}
 
-<style>
-.hotel-card {
-    transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
-    border: none;
-}
-
-.hotel-card:hover {
-    transform: translateY(-5px);
-    box-shadow: 0 8px 25px rgba(0,0,0,0.15) !important;
-}
-
-.hotel-image-container {
-    position: relative;
-    overflow: hidden;
-    height: 200px;
-}
-
-.hotel-image-container img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    transition: transform 0.3s ease;
-}
-
-.hotel-card:hover .hotel-image-container img {
-    transform: scale(1.05);
-}
-
-.hotel-badge {
-    position: absolute;
-    top: 10px;
-    left: 10px;
-}
-
-.wishlist-btn {
-    position: absolute;
-    top: 10px;
-    right: 10px;
-}
-
-.rating {
-    font-size: 0.9rem;
-}
-
-.amenities .badge {
-    font-size: 0.7rem;
-}
-
-.sticky-top {
-    position: sticky;
-    top: 20px;
-    z-index: 1020;
-}
-</style>
-
+{% block scripts %}
 <script>
-function updateSorting(value) {
-    const [sortBy, sortOrder] = value.split('_');
+(function () {
     const form = document.getElementById('filterForm');
-    
-    // Update hidden inputs or URL parameters
-    const sortByInput = form.querySelector('select[name="sort_by"]');
-    const sortOrderInput = form.querySelector('select[name="sort_order"]');
-    
-    sortByInput.value = sortBy;
-    sortOrderInput.value = sortOrder;
-    
-    form.submit();
-}
+    if (!form) return;
+    const desktop = window.matchMedia('(min-width: 992px)');
+    // Desktop: quick filters apply immediately. Mobile: the panel's "Show results" button applies them.
+    form.querySelectorAll('[data-autosubmit]').forEach(el => {
+        el.addEventListener('change', () => { if (desktop.matches) form.requestSubmit(); });
+    });
+    form.querySelectorAll('[data-price-min], [data-price-max]').forEach(chip => {
+        chip.addEventListener('click', () => {
+            form.elements.min_price.value = chip.dataset.priceMin;
+            form.elements.max_price.value = chip.dataset.priceMax;
+            if (desktop.matches) form.requestSubmit();
+        });
+    });
+    // Leave empty fields out of the URL so shared links stay readable
+    form.addEventListener('submit', () => {
+        Array.from(form.elements).forEach(el => {
+            if (el.name && !el.value && !['checkbox', 'radio'].includes(el.type)) el.disabled = true;
+        });
+    });
+})();
 </script>
 {% endblock %}

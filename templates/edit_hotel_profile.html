@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Edit Hotel Profile - TourismHub{% endblock %}
+{% block title %}Edit Hotel Profile - VoyagerKit{% endblock %}
 
 {% block content %}
 <div class="container py-5">
@@ -62,7 +62,7 @@
                             {% if hotel.images %}
                             <div class="mt-2">
                                 <small class="text-muted">Current image:</small><br>
-                                <img src="{{ url_for('static', filename=hotel.images) }}" 
+                                <img src="{{ hotel.images|media }}" 
                                      alt="Current hotel image" 
                                      class="img-thumbnail" 
                                      style="width: 150px; height: 100px; object-fit: cover;">

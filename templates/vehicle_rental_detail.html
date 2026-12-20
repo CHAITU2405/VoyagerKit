@@ -1,343 +1,151 @@
 {% extends "base.html" %}
+{% from "_vehicle_card.html" import vehicle_card with context %}
 
-{% block title %}{{ rental.name }} - Vehicle Rental - TourismHub{% endblock %}
+{% block title %}{{ rental.name }}, {{ rental.city }} · {{ _('Vehicle rentals') }} - VoyagerKit{% endblock %}
+{% block meta_description %}{{ (rental.description or (rental.name ~ ' vehicle rentals in ' ~ rental.city))[:155] }}{% endblock %}
 
 {% block content %}
-<div class="container my-5">
-    <div class="row">
-        <div class="col-lg-8">
-            <div class="card shadow-lg">
-                <div class="card-header bg-primary text-white">
-                    <h2 class="mb-0">
-                        <i class="fas fa-building"></i> {{ rental.name }}
-                    </h2>
-                    <p class="mb-0">
-                        <i class="fas fa-map-marker-alt"></i> {{ rental.address }}, {{ rental.city }}, {{ rental.state }}
-                    </p>
+{% set amenities = rental.amenities|from_json if rental.amenities else [] %}
+{% set lowest = vehicles|map(attribute='price_per_day')|min if vehicles else None %}
+<div class="container pt-4">
+    <nav class="vk-breadcrumb" aria-label="{{ _('Breadcrumb') }}">
+        <a href="{{ url_for('vehicle_rentals') }}">{{ _('Vehicle rentals') }}</a><span class="sep">/</span>
+        <a href="{{ url_for('vehicle_rentals', city=rental.city, pickup_date=pickup_date or None, return_date=return_date or None) }}">{{ rental.city }}</a><span class="sep">/</span>
+        <span>{{ rental.name }}</span>
+    </nav>
+
+    {% if not rental.is_approved %}
+        <div class="alert alert-warning small"><i class="fas fa-eye-slash me-1"></i>{{ _('Only you and admins can see this page until the fleet is approved.') }}</div>
+    {% endif %}
+
+    <section class="card mb-4">
+        <div class="card-body">
+            <div class="vk-fleet-hero">
+                <div class="vk-fleet-logo">
+                    {% if rental.profile_picture %}<img src="{{ rental.profile_picture|media }}" alt="">{% else %}<i class="fas fa-store"></i>{% endif %}
                 </div>
-                <div class="card-body">
-                    {% if rental.description %}
-                        <p class="lead">{{ rental.description }}</p>
-                    {% endif %}
-                    
-                    <div class="row mb-4">
-                        <div class="col-md-6">
-                            <h5><i class="fas fa-phone"></i> Contact Information</h5>
-                            <ul class="list-unstyled">
-                                <li><strong>Phone:</strong> {{ rental.phone }}</li>
-                                <li><strong>Email:</strong> {{ rental.email }}</li>
-                                {% if rental.website %}
-                                    <li><strong>Website:</strong> <a href="{{ rental.website }}" target="_blank">{{ rental.website }}</a></li>
-                                {% endif %}
-                            </ul>
-                        </div>
-                        <div class="col-md-6">
-                            <h5><i class="fas fa-star"></i> Rating</h5>
-                            {% if rental.rating > 0 %}
-                                <div class="mb-2">
-                                    {% for i in range(5) %}
-                                        {% if i < rental.rating %}
-                                            <i class="fas fa-star text-warning"></i>
-                                        {% else %}
-                                            <i class="far fa-star text-muted"></i>
-                                        {% endif %}
-                                    {% endfor %}
-                                    <span class="ms-1">{{ rental.rating }}/5</span>
-                                </div>
-                            {% else %}
-                                <p class="text-muted">No ratings yet</p>
-                            {% endif %}
-                        </div>
+                <div>
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                        {% if rental.rating > 0 %}
+                            <span class="vk-rating"><i class="fas fa-star"></i>{{ "%.1f"|format(rental.rating) }}</span>
+                            <span class="vk-rating-text">{{ rental.total_reviews }} {{ _('review') if rental.total_reviews == 1 else _('reviews') }}</span>
+                        {% else %}
+                            <span class="vk-rating is-empty">{{ _('New fleet') }}</span>
+                        {% endif %}
                     </div>
-                    
-                    {% if rental.amenities %}
-                        <h5><i class="fas fa-concierge-bell"></i> Amenities</h5>
-                        <div class="row">
-                            {% for amenity in rental.amenities|from_json %}
-                                <div class="col-md-4 mb-2">
-                                    <i class="fas fa-check text-success"></i> {{ amenity }}
-                                </div>
-                            {% endfor %}
-                        </div>
+                    <h1 class="vk-detail-title mb-1">{{ rental.name }}</h1>
+                    <div class="vk-meta-row">
+                        <span><i class="fas fa-location-dot me-1"></i>{{ rental.address }}, {{ rental.city }}{% if rental.state and rental.state != rental.city %}, {{ rental.state }}{% endif %}</span>
+                        <span><i class="fas fa-car-side me-1"></i>{{ vehicles|length }} {{ _('vehicle models') }}</span>
+                    </div>
+                </div>
+                <div class="text-md-end">
+                    {% if lowest %}
+                        <div class="vk-price-from">{{ _('From') }}</div>
+                        <div class="vk-price">{{ lowest|inr }}<small> / {{ _('day') }}</small></div>
                     {% endif %}
                 </div>
             </div>
+            {% if rental.description %}<p class="mt-3 mb-0">{{ rental.description }}</p>{% endif %}
         </div>
-        
-        <div class="col-lg-4">
-            <div class="card shadow-lg">
-                <div class="card-header bg-success text-white">
-                    <h5 class="mb-0">
-                        <i class="fas fa-calendar-alt"></i> Quick Booking
-                    </h5>
+    </section>
+
+    <div class="row g-4">
+        <div class="col-lg-8 order-2 order-lg-1">
+            <section id="vehicles" aria-labelledby="vehiclesTitle" class="mb-4">
+                <div class="d-flex justify-content-between align-items-end mb-3">
+                    <h2 class="h5 mb-0" id="vehiclesTitle">{{ _('Vehicles') }}</h2>
+                    <span class="small text-muted">
+                        {% if days %}{{ _('Availability for') }} {{ days }} {{ _('day') if days == 1 else _('days') }}{% else %}{{ _('Add dates to check availability') }}{% endif %}
+                    </span>
                 </div>
+                {% if vehicles %}
+                    <div class="vk-vehicle-grid" style="grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));">
+                        {% for v in vehicles %}
+                            {{ vehicle_card(v, availability, days, pickup_date, return_date, show_fleet=False) }}
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <div class="vk-empty py-4">
+                        <div class="ico"><i class="fas fa-car-side"></i></div>
+                        <p class="mb-0 text-muted">{{ _('This fleet has not listed any vehicles yet.') }}</p>
+                    </div>
+                {% endif %}
+            </section>
+
+            {% if amenities %}
+            <section class="mb-4">
+                <h2 class="h5">{{ _('Included with every rental') }}</h2>
+                <div class="vk-amenities">
+                    {% for a in amenities %}<div class="vk-amenity"><i class="fas fa-check" aria-hidden="true"></i>{{ a }}</div>{% endfor %}
+                </div>
+            </section>
+            {% endif %}
+
+            <section class="mb-4" id="reviews" aria-labelledby="reviewsTitle">
+                <h2 class="h5" id="reviewsTitle">{{ _('Rider reviews') }}</h2>
+                {% if reviews %}
+                    {% for review in reviews %}
+                    <article class="card mb-2 {{ 'collapse vk-more-reviews' if loop.index > 3 }}">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="vk-avatar">{{ review.user.first_name[:1] }}</span>
+                                    <div>
+                                        <strong class="text-dark d-block lh-sm">{{ review.user.first_name }} {{ review.user.last_name[:1] }}.</strong>
+                                        <small class="text-muted">{{ review.vehicle.make }} {{ review.vehicle.model }} · {{ review.created_at.strftime('%d %b %Y') }}</small>
+                                    </div>
+                                </div>
+                                <span class="vk-rating"><i class="fas fa-star"></i>{{ review.rating }}</span>
+                            </div>
+                            {% if review.title %}<h3 class="h6 mt-2 mb-1">{{ review.title }}</h3>{% endif %}
+                            {% if review.comment %}<p class="mb-0 small">{{ review.comment }}</p>{% endif %}
+                        </div>
+                    </article>
+                    {% endfor %}
+                    {% if reviews|length > 3 %}
+                        <button class="btn btn-outline-secondary btn-sm" type="button" data-bs-toggle="collapse" data-bs-target=".vk-more-reviews" aria-expanded="false">{{ _('Show all') }} {{ reviews|length }} {{ _('reviews') }}</button>
+                    {% endif %}
+                {% else %}
+                    <div class="vk-empty py-4">
+                        <div class="ico"><i class="far fa-comments"></i></div>
+                        <p class="mb-0 text-muted">{{ _('No reviews yet. Riders can review after returning a vehicle.') }}</p>
+                    </div>
+                {% endif %}
+            </section>
+        </div>
+
+        <aside class="col-lg-4 order-1 order-lg-2">
+            <div class="card vk-summary">
                 <div class="card-body">
-                    <form method="GET" action="{{ url_for('vehicle_rentals') }}">
-                        <div class="mb-3">
-                            <label for="pickup_date" class="form-label">Pickup Date</label>
-                            <input type="date" class="form-control" id="pickup_date" name="pickup_date" 
-                                   value="{{ pickup_date }}" required>
-                        </div>
-                        <div class="mb-3">
-                            <label for="return_date" class="form-label">Return Date</label>
-                            <input type="date" class="form-control" id="return_date" name="return_date" 
-                                   value="{{ return_date }}" required>
-                        </div>
-                        <button type="submit" class="btn btn-success w-100">
-                            <i class="fas fa-search"></i> Search Available Vehicles
-                        </button>
-                    </form>
-                </div>
-            </div>
-        </div>
-    </div>
-    
-    <!-- Available Vehicles Section -->
-    <div class="row mt-5">
-        <div class="col-12">
-            <h3 class="mb-4">
-                <i class="fas fa-car"></i> Available Vehicles
-            </h3>
-            
-            {% if vehicles %}
-                <div class="row">
-                    {% for vehicle in vehicles %}
-                        <div class="col-lg-6 col-xl-4 mb-4">
-                            <div class="card h-100 shadow-sm">
-                                {% if vehicle.images %}
-                                    {% set vehicle_images = vehicle.images|from_json %}
-                                    {% if vehicle_images and vehicle_images[0] %}
-                                        <img src="{{ url_for('static', filename=vehicle_images[0]) }}" 
-                                             class="card-img-top" alt="{{ vehicle.make }} {{ vehicle.model }}"
-                                             style="height: 200px; object-fit: cover;">
-                                    {% else %}
-                                        <div class="card-img-top bg-light d-flex align-items-center justify-content-center" 
-                                             style="height: 200px;">
-                                            <i class="fas fa-car fa-3x text-muted"></i>
-                                        </div>
-                                    {% endif %}
-                                {% else %}
-                                    <div class="card-img-top bg-light d-flex align-items-center justify-content-center" 
-                                         style="height: 200px;">
-                                        <i class="fas fa-car fa-3x text-muted"></i>
-                                    </div>
-                                {% endif %}
-                                
-                                <div class="card-body">
-                                    <h5 class="card-title">
-                                        {{ vehicle.make }} {{ vehicle.model }} ({{ vehicle.year }})
-                                    </h5>
-                                    <p class="card-text text-muted">
-                                        <i class="fas fa-tag"></i> {{ vehicle.vehicle_type.title() }}
-                                    </p>
-                                    
-                                    <div class="row mb-3">
-                                        <div class="col-6">
-                                            <small class="text-muted">
-                                                <i class="fas fa-users"></i> {{ vehicle.seating_capacity }} seats
-                                            </small>
-                                        </div>
-                                        <div class="col-6">
-                                            <small class="text-muted">
-                                                <i class="fas fa-cog"></i> {{ vehicle.transmission.title() }}
-                                            </small>
-                                        </div>
-                                        <div class="col-6">
-                                            <small class="text-muted">
-                                                <i class="fas fa-gas-pump"></i> {{ vehicle.fuel_type.title() }}
-                                            </small>
-                                        </div>
-                                        {% if vehicle.luggage_capacity %}
-                                            <div class="col-6">
-                                                <small class="text-muted">
-                                                    <i class="fas fa-suitcase"></i> {{ vehicle.luggage_capacity }}
-                                                </small>
-                                            </div>
-                                        {% endif %}
-                                    </div>
-                                    
-                                    {% if vehicle.features %}
-                                        <div class="mb-3">
-                                            <h6>Features:</h6>
-                                            <div class="row">
-                                                {% for feature in vehicle.features|from_json %}
-                                                    <div class="col-12 mb-1">
-                                                        <i class="fas fa-check text-success"></i> {{ feature }}
-                                                    </div>
-                                                {% endfor %}
-                                            </div>
-                                        </div>
-                                    {% endif %}
-                                    
-                                    <!-- Availability Status -->
-                                    <div class="availability-status mb-3" style="display: none;">
-                                        <div class="d-flex justify-content-between align-items-center">
-                                            <small class="text-success">
-                                                <i class="fas fa-check-circle me-1"></i>
-                                                <span class="available-vehicles">0</span> vehicles available
-                                            </small>
-                                            <small class="text-muted">
-                                                <span class="days-count">0</span> days
-                                            </small>
-                                        </div>
-                                        <div class="availability-details" style="display: none;">
-                                            <small class="text-muted">
-                                                <span class="total-vehicles-display">0</span> total • 
-                                                <span class="booked-vehicles-display">0</span> booked • 
-                                                <span class="overlapping-bookings-display">0</span> overlapping bookings
-                                            </small>
-                                        </div>
-                                    </div>
-                                    
-                                    <div class="d-flex justify-content-between align-items-center">
-                                        <div>
-                                            <h4 class="text-success mb-0">₹{{ vehicle.price_per_day }}/day</h4>
-                                            {% if vehicle.price_per_hour %}
-                                                <small class="text-muted">₹{{ vehicle.price_per_hour }}/hour</small>
-                                            {% endif %}
-                                        </div>
-                                        <a href="{{ url_for('book_vehicle', vehicle_id=vehicle.id) }}" 
-                                           class="btn btn-primary book-vehicle-btn" 
-                                           data-vehicle-id="{{ vehicle.id }}"
-                                           disabled>
-                                            <i class="fas fa-book"></i> Book Now
-                                        </a>
-                                    </div>
+                    <h2 class="h6 mb-3">{{ _('When do you need it?') }}</h2>
+                    <form method="GET" action="{{ url_for('vehicle_rental_detail', rental_id=rental.id) }}#vehicles">
+                        <div class="row g-2 mb-3">
+                            <div class="col-6 col-lg-12 col-xxl-6">
+                                <div class="vk-field">
+                                    <label for="pickup_date">{{ _('Pickup') }}</label>
+                                    <input type="date" id="pickup_date" name="pickup_date" value="{{ pickup_date }}" required>
+                                </div>
+                            </div>
+                            <div class="col-6 col-lg-12 col-xxl-6">
+                                <div class="vk-field">
+                                    <label for="return_date">{{ _('Return') }}</label>
+                                    <input type="date" id="return_date" name="return_date" value="{{ return_date }}" required>
                                 </div>
                             </div>
                         </div>
-                    {% endfor %}
+                        <button type="submit" class="btn btn-primary w-100">{{ _('Check availability') }}</button>
+                    </form>
+                    <hr>
+                    <h3 class="h6">{{ _('Contact the fleet') }}</h3>
+                    <div class="d-grid gap-1 small">
+                        <a href="tel:{{ rental.phone|replace(' ', '') }}"><i class="fas fa-phone me-2"></i>{{ rental.phone }}</a>
+                        <a href="mailto:{{ rental.email }}"><i class="fas fa-envelope me-2"></i>{{ rental.email }}</a>
+                        {% if rental.website %}<a href="{{ rental.website }}" target="_blank" rel="noopener"><i class="fas fa-globe me-2"></i>{{ _('Website') }}</a>{% endif %}
+                    </div>
                 </div>
-            {% else %}
-                <div class="text-center py-5">
-                    <i class="fas fa-car fa-3x text-muted mb-3"></i>
-                    <h4 class="text-muted">No vehicles available</h4>
-                    <p class="text-muted">Please check back later or contact the rental company</p>
-                </div>
-            {% endif %}
-        </div>
+            </div>
+        </aside>
     </div>
 </div>
-
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-    const pickupDateInput = document.getElementById('pickup_date');
-    const returnDateInput = document.getElementById('return_date');
-    
-    // Set minimum date to today
-    const today = new Date().toISOString().split('T')[0];
-    pickupDateInput.setAttribute('min', today);
-    
-    // Vehicle data
-    const vehicles = {
-        {% for vehicle in vehicles %}
-        {{ vehicle.id }}: {
-            name: "{{ vehicle.make }} {{ vehicle.model }}",
-            totalVehicles: {{ vehicle.total_vehicles }},
-            pricePerDay: {{ vehicle.price_per_day }}
-        }{% if not loop.last %},{% endif %}
-        {% endfor %}
-    };
-    
-    function updateVehicleAvailability() {
-        const pickupDate = pickupDateInput.value;
-        const returnDate = returnDateInput.value;
-        
-        
-        if (!pickupDate || !returnDate) {
-            // Reset all vehicles
-            document.querySelectorAll('.vehicle-card').forEach(card => {
-                const vehicleId = card.dataset.vehicleId;
-                const availabilityStatus = card.querySelector('.availability-status');
-                const bookBtn = card.querySelector('.book-vehicle-btn');
-                
-                availabilityStatus.style.display = 'none';
-                bookBtn.disabled = true;
-            });
-            return;
-        }
-        
-        // Check availability for each vehicle
-        Object.keys(vehicles).forEach(vehicleId => {
-            fetch(`/api/vehicle-availability/${vehicleId}?pickup_date=${pickupDate}&return_date=${returnDate}`)
-                .then(response => response.json())
-                .then(data => {
-                    updateVehicleCard(vehicleId, data);
-                })
-                .catch(error => {
-                    console.error(`Error checking availability for vehicle ${vehicleId}:`, error);
-                });
-        });
-    }
-    
-    function updateVehicleCard(vehicleId, availabilityData) {
-        const card = document.querySelector(`[data-vehicle-id="${vehicleId}"]`).closest('.col-lg-6');
-        const availabilityStatus = card.querySelector('.availability-status');
-        const availableVehiclesSpan = card.querySelector('.available-vehicles');
-        const daysCountSpan = card.querySelector('.days-count');
-        const bookBtn = card.querySelector('.book-vehicle-btn');
-        const availabilityDetails = card.querySelector('.availability-details');
-        
-        const availableVehicles = availabilityData.max_available_vehicles;
-        const totalVehicles = availabilityData.total_vehicles;
-        const days = Math.ceil((new Date(availabilityData.return_date) - new Date(availabilityData.pickup_date)) / (1000 * 60 * 60 * 24));
-        const overlappingBookings = availabilityData.overlapping_bookings_count || 0;
-        
-        // Update availability display
-        availableVehiclesSpan.textContent = availableVehicles;
-        daysCountSpan.textContent = days;
-        availabilityStatus.style.display = 'block';
-        
-        // Update availability details
-        if (availabilityDetails) {
-            const totalVehiclesDisplay = availabilityDetails.querySelector('.total-vehicles-display');
-            const bookedVehiclesDisplay = availabilityDetails.querySelector('.booked-vehicles-display');
-            const overlappingBookingsDisplay = availabilityDetails.querySelector('.overlapping-bookings-display');
-            
-            if (totalVehiclesDisplay) totalVehiclesDisplay.textContent = totalVehicles;
-            if (bookedVehiclesDisplay) bookedVehiclesDisplay.textContent = totalVehicles - availableVehicles;
-            if (overlappingBookingsDisplay) overlappingBookingsDisplay.textContent = overlappingBookings;
-            
-            availabilityDetails.style.display = 'block';
-        }
-        
-        // Update book button
-        bookBtn.disabled = availableVehicles === 0;
-        
-        // Update button text based on availability
-        if (availableVehicles === 0) {
-            bookBtn.innerHTML = '<i class="fas fa-times"></i> Not Available';
-            bookBtn.classList.remove('btn-primary');
-            bookBtn.classList.add('btn-secondary');
-        } else {
-            bookBtn.innerHTML = '<i class="fas fa-book"></i> Book Now';
-            bookBtn.classList.remove('btn-secondary');
-            bookBtn.classList.add('btn-primary');
-        }
-    }
-    
-    // Event listeners
-    pickupDateInput.addEventListener('change', function() {
-        const pickupDate = new Date(this.value);
-        const nextDay = new Date(pickupDate);
-        nextDay.setDate(nextDay.getDate() + 1);
-        returnDateInput.setAttribute('min', nextDay.toISOString().split('T')[0]);
-        updateVehicleAvailability();
-    });
-    
-    returnDateInput.addEventListener('change', function() {
-        updateVehicleAvailability();
-    });
-    
-    // Add data attributes to vehicle cards for easier selection
-    document.querySelectorAll('.col-lg-6').forEach(card => {
-        const bookBtn = card.querySelector('.book-vehicle-btn');
-        if (bookBtn) {
-            const vehicleId = bookBtn.dataset.vehicleId;
-            card.dataset.vehicleId = vehicleId;
-            card.classList.add('vehicle-card');
-        }
-    });
-});
-</script>
 {% endblock %}

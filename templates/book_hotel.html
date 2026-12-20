@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}{{ _('Book') }} {{ hotel.name }} - TourismHub{% endblock %}
+{% block title %}{{ _('Book') }} {{ hotel.name }} - VoyagerKit{% endblock %}
 
 {% block content %}
 <div class="container py-4">
@@ -119,7 +119,7 @@
                                 <div class="col-md-6">
                                     <div class="d-flex justify-content-between mb-2">
                                         <span>Price per night:</span>
-                                        <span>${{ "%.2f"|format(hotel.price_per_night) }}</span>
+                                        <span>{{ (hotel.price_per_night)|inr }}</span>
                                     </div>
                                     <div class="d-flex justify-content-between mb-2">
                                         <span>Number of nights:</span>
@@ -133,16 +133,16 @@
                                 <div class="col-md-6">
                                     <div class="d-flex justify-content-between mb-2">
                                         <span>Subtotal:</span>
-                                        <span id="subtotal">$0.00</span>
+                                        <span id="subtotal">₹0</span>
                                     </div>
                                     <div class="d-flex justify-content-between mb-2">
                                         <span>Taxes & Fees:</span>
-                                        <span id="taxes">$0.00</span>
+                                        <span id="taxes">₹0</span>
                                     </div>
                                     <hr>
                                     <div class="d-flex justify-content-between fw-bold">
                                         <span>Total Amount:</span>
-                                        <span id="total_price">$0.00</span>
+                                        <span id="total_price">₹0</span>
                                     </div>
                                 </div>
                             </div>
@@ -212,7 +212,7 @@
                         <hr>
                         <div class="d-flex justify-content-between fw-bold">
                             <span>Total:</span>
-                            <span id="summary_total">$0.00</span>
+                            <span id="summary_total">₹0</span>
                         </div>
                     </div>
 
@@ -296,9 +296,9 @@ document.addEventListener('DOMContentLoaded', function() {
             // Update main summary
             document.getElementById('nights').textContent = nights;
             document.getElementById('selected_rooms').textContent = rooms;
-            document.getElementById('subtotal').textContent = '$' + subtotal.toFixed(2);
-            document.getElementById('taxes').textContent = '$' + taxes.toFixed(2);
-            document.getElementById('total_price').textContent = '$' + total.toFixed(2);
+            document.getElementById('subtotal').textContent = '₹' + Math.round(subtotal).toLocaleString('en-IN');
+            document.getElementById('taxes').textContent = '₹' + Math.round(taxes).toLocaleString('en-IN');
+            document.getElementById('total_price').textContent = '₹' + Math.round(total).toLocaleString('en-IN');
             
             // Update sidebar summary
             document.getElementById('summary_checkin').textContent = checkIn.toLocaleDateString();
@@ -306,21 +306,21 @@ document.addEventListener('DOMContentLoaded', function() {
             document.getElementById('summary_nights').textContent = nights + ' night' + (nights > 1 ? 's' : '');
             document.getElementById('summary_rooms').textContent = rooms + ' room' + (rooms > 1 ? 's' : '');
             document.getElementById('summary_guests').textContent = guests + ' guest' + (guests > 1 ? 's' : '');
-            document.getElementById('summary_total').textContent = '$' + total.toFixed(2);
+            document.getElementById('summary_total').textContent = '₹' + Math.round(total).toLocaleString('en-IN');
         } else {
             // Reset to default values
             document.getElementById('nights').textContent = '0';
             document.getElementById('selected_rooms').textContent = '1';
-            document.getElementById('subtotal').textContent = '$0.00';
-            document.getElementById('taxes').textContent = '$0.00';
-            document.getElementById('total_price').textContent = '$0.00';
+            document.getElementById('subtotal').textContent = '₹0';
+            document.getElementById('taxes').textContent = '₹0';
+            document.getElementById('total_price').textContent = '₹0';
             
             document.getElementById('summary_checkin').textContent = 'Select date';
             document.getElementById('summary_checkout').textContent = 'Select date';
             document.getElementById('summary_nights').textContent = '0 nights';
             document.getElementById('summary_rooms').textContent = '1 room';
             document.getElementById('summary_guests').textContent = '1 guest';
-            document.getElementById('summary_total').textContent = '$0.00';
+            document.getElementById('summary_total').textContent = '₹0';
         }
     }
     

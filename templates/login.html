@@ -1,135 +1,62 @@
 {% extends "base.html" %}
 
-{% block title %}{{ _('Login - TourismHub') }}{% endblock %}
+{% block title %}{{ _('Log in') }} - VoyagerKit{% endblock %}
 
 {% block content %}
-<div class="container py-5">
-    <div class="row justify-content-center">
-        <div class="col-lg-6">
-            <div class="card shadow-custom">
-                <div class="card-body p-5">
-                    <div class="text-center mb-4">
-                        <h2 class="text-gradient">{{ _('Welcome Back') }}</h2>
-                        <p class="text-muted">{{ _('Sign in to your TourismHub account') }}</p>
-                    </div>
+<div class="vk-auth">
+    <aside class="vk-auth-aside" aria-hidden="true">
+        <span class="vk-eyebrow" style="color: rgba(255,255,255,.8);">VoyagerKit</span>
+        <h2>{{ _('Your trips, bookings and plans in one place.') }}</h2>
+        <p>{{ _('Pick up where you left off: upcoming stays, saved hotels and rides for your next city.') }}</p>
+        <ul>
+            <li><i class="fas fa-circle-check"></i>{{ _('Live room availability for your dates') }}</li>
+            <li><i class="fas fa-circle-check"></i>{{ _('Hotel and ride bookings on one dashboard') }}</li>
+            <li><i class="fas fa-circle-check"></i>{{ _('AI itineraries, food finder and translator') }}</li>
+        </ul>
+    </aside>
 
-                    <form method="POST" class="needs-validation" novalidate>
-                        <div class="mb-3">
-                            <label for='username' class='form-label'>{{ _('Username or Email') }}</label>
-                            <div class="input-group">
-                                <span class="input-group-text">
-                                    <i class="fas fa-user"></i>
-                                </span>
-                                <input type="text" class="form-control" id="username" name="username" required>
-                            </div>
-                            <div class='invalid-feedback'>
-                                {{ _('Please provide your username or email.') }}
-                            </div>
-                        </div>
+    <div class="vk-auth-main">
+        <div class="vk-auth-card">
+            <h1>{{ _('Welcome back') }}</h1>
+            <p class="text-muted mb-4">{{ _('Log in to manage bookings and finish reserving.') }}</p>
 
-                        <div class="mb-3">
-                            <label for='password' class='form-label'>{{ _('Password') }}</label>
-                            <div class="input-group">
-                                <span class="input-group-text">
-                                    <i class="fas fa-lock"></i>
-                                </span>
-                                <input type="password" class="form-control" id="password" name="password" required>
-                                <button class="btn btn-outline-secondary" type="button" id="togglePassword">
-                                    <i class="fas fa-eye"></i>
-                                </button>
-                            </div>
-                            <div class='invalid-feedback'>
-                                {{ _('Please provide your password.') }}
-                            </div>
-                        </div>
+            <form method="POST" class="needs-validation" novalidate>
+                {% if request.args.get('next') %}<input type="hidden" name="next" value="{{ request.args.get('next') }}">{% endif %}
+                <div class="mb-3">
+                    <label for="username" class="form-label">{{ _('Username or email') }}</label>
+                    <input type="text" class="form-control form-control-lg" id="username" name="username"
+                           value="{{ request.form.get('username', '') }}" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus>
+                    <div class="invalid-feedback">{{ _('Enter your username or email.') }}</div>
+                </div>
 
-                        <div class="mb-3 form-check">
-                            <input type="checkbox" class="form-check-input" id="remember">
-                            <label class='form-check-label' for='remember'>
-                                {{ _('Remember me') }}
-                            </label>
-                        </div>
-
-                        <div class="d-grid">
-                            <button type="submit" class="btn btn-primary btn-lg">
-                                <i class="fas fa-sign-in-alt"></i> {{ _('Sign In') }}
-                            </button>
-                        </div>
-                    </form>
-
-                    <div class="text-center mt-4">
-                        <p class="text-muted">{{ _('Don\'t have an account?') }} <a href="{{ url_for('register') }}" class="text-primary">{{ _('Create one here') }}</a></p>
-                    </div>
-
-                    <!-- Demo Accounts -->
-                    <div class="mt-4 p-3 bg-light rounded">
-                        <h6 class='text-center mb-3'>{{ _('Demo Accounts') }}</h6>
-                        <div class="row">
-                            <div class="col-md-6">
-                                <small class="text-muted">
-                                    <strong>{{ _('Super Admin:') }}</strong><br>
-                                    {{ _('Username:') }} superadmin<br>
-                                    {{ _('Password:') }} admin123
-                                </small>
-                            </div>
-                            <div class="col-md-6">
-                                <small class="text-muted">
-                                    <strong>{{ _('Regular User:') }}</strong><br>
-                                    {{ _('Register as "user" type') }}<br>
-                                    {{ _('to book hotels') }}
-                                </small>
-                            </div>
-                        </div>
+                <div class="mb-3">
+                    <label for="password" class="form-label">{{ _('Password') }}</label>
+                    <div class="input-group has-validation">
+                        <input type="password" class="form-control form-control-lg" id="password" name="password" autocomplete="current-password" required>
+                        <button class="btn btn-outline-secondary" type="button" data-vk-reveal="#password" aria-label="{{ _('Show password') }}" aria-pressed="false">
+                            <i class="fas fa-eye"></i>
+                        </button>
+                        <div class="invalid-feedback">{{ _('Enter your password.') }}</div>
                     </div>
                 </div>
-            </div>
+
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <div class="form-check">
+                        <input type="checkbox" class="form-check-input" id="remember" name="remember" value="1">
+                        <label class="form-check-label" for="remember">{{ _('Keep me logged in') }}</label>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-lg w-100">{{ _('Log in') }}</button>
+            </form>
+
+            <p class="text-center text-muted mt-4 mb-0">
+                {{ _('New here?') }} <a href="{{ url_for('register', next=request.args.get('next')) if request.args.get('next') else url_for('register') }}" class="fw-semibold">{{ _('Create a free account') }}</a>
+            </p>
+            <p class="text-center small text-muted mt-2 mb-0">
+                {{ _('Own a hotel or rental fleet?') }} <a href="{{ url_for('register') }}#role">{{ _('List it with us') }}</a>
+            </p>
         </div>
     </div>
 </div>
-{% endblock %}
-
-{% block scripts %}
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-    // Toggle password visibility
-    const togglePassword = document.getElementById('togglePassword');
-    const passwordInput = document.getElementById('password');
-    const eyeIcon = togglePassword.querySelector('i');
-
-    togglePassword.addEventListener('click', function() {
-        if (passwordInput.type === 'password') {
-            passwordInput.type = 'text';
-            eyeIcon.classList.remove('fa-eye');
-            eyeIcon.classList.add('fa-eye-slash');
-        } else {
-            passwordInput.type = 'password';
-            eyeIcon.classList.remove('fa-eye-slash');
-            eyeIcon.classList.add('fa-eye');
-        }
-    });
-
-    // Auto-fill demo credentials
-    const demoButtons = document.createElement('div');
-    demoButtons.className = 'text-center mt-3';
-    demoButtons.innerHTML = `
-        <button type="button" class="btn btn-sm btn-outline-primary me-2" onclick="fillDemo('superadmin', 'admin123')">
-            {{ _('Fill Super Admin') }}
-        </button>
-        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="clearForm()">
-            {{ _('Clear Form') }}
-        </button>
-    `;
-    document.querySelector('.card-body').appendChild(demoButtons);
-});
-
-function fillDemo(username, password) {
-    document.getElementById('username').value = username;
-    document.getElementById('password').value = password;
-}
-
-function clearForm() {
-    document.getElementById('username').value = '';
-    document.getElementById('password').value = '';
-}
-</script>
 {% endblock %}

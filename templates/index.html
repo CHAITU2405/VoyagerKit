@@ -1,570 +1,336 @@
 {% extends "base.html" %}
 
-{% block title %}{{ _('VoyagerKit - Your Gateway to Amazing Destinations') }}{% endblock %}
+{% block title %}{{ _('VoyagerKit - Hotels and vehicle rentals across India') }}{% endblock %}
 
 {% block content %}
-<!-- Hero Section -->
-<section class="hero-section">
-    <div class="hero-overlay"></div>
+<!-- Hero -->
+<section class="vk-hero">
     <div class="container">
-        <div class="row align-items-center min-vh-100">
-            <div class="col-lg-6">
-                <div class="hero-content text-white">
-                    <div class="hero-badge mb-3">
-                        <span class="badge bg-warning text-dark px-3 py-2">
-                            <i class="fas fa-star me-1"></i>
-                            {{ _('Trusted by 10,000+ Travelers') }}
-                        </span>
+        <span class="vk-eyebrow"><i class="fas fa-location-dot"></i>{{ _('Stays and rides across India') }}</span>
+        <h1 class="mt-2 mb-3">{{ _('Plan the whole trip, not just the stay.') }}</h1>
+        <p class="lead mb-0">{{ _('Search verified hotels and local vehicle rentals, compare prices in rupees, and get confirmed by the owner — all from one account.') }}</p>
+    </div>
+</section>
+
+<!-- Search -->
+<div class="container">
+    <div class="vk-search" id="search">
+        <div class="vk-search-tabs" role="tablist" aria-label="{{ _('What are you booking?') }}">
+            <button class="vk-search-tab" role="tab" id="tab-stays" aria-controls="panel-stays" aria-selected="true">
+                <i class="fas fa-bed"></i>{{ _('Stays') }}
+            </button>
+            <button class="vk-search-tab" role="tab" id="tab-rides" aria-controls="panel-rides" aria-selected="false" tabindex="-1">
+                <i class="fas fa-car-side"></i>{{ _('Vehicle rentals') }}
+            </button>
+        </div>
+
+        <!-- Stays -->
+        <div id="panel-stays" role="tabpanel" aria-labelledby="tab-stays">
+            <form action="{{ url_for('hotels') }}" method="GET" class="vk-search-body">
+                <div class="vk-search-grid">
+                    <div class="vk-field">
+                        <label for="s-dest"><i class="fas fa-location-dot"></i>{{ _('Destination') }}</label>
+                        <input id="s-dest" type="text" name="search" placeholder="{{ _('City, area or hotel name') }}"
+                               autocomplete="off" list="vk-cities">
                     </div>
-                    <h1 class="hero-title mb-4">
-                        {{ _('Discover Amazing Destinations') }}
-                        <span class="text-warning d-block">{{ _('Around the World') }}</span>
-                    </h1>
-                    <p class="hero-subtitle mb-4">
-                        {{ _('Book your perfect stay at luxury hotels, boutique accommodations, and unique properties. Experience unforgettable journeys with VoyagerKit.') }}
-                    </p>
-                    <div class="hero-buttons d-flex flex-column flex-sm-row gap-3">
-                        <a href="{{ url_for('hotels') }}" class="btn btn-warning btn-lg">
-                            <i class="fas fa-search me-2"></i>
-                            {{ _('Find Hotels') }}
-                        </a>
-                        <a href="{{ url_for('vehicle_rentals') }}" class="btn btn-outline-light btn-lg">
-                            <i class="fas fa-car me-2"></i>
-                            {{ _('Rent Vehicles') }}
-                        </a>
-                        <a href="{{ url_for('itinerary_generator') }}" class="btn btn-outline-warning btn-lg">
-                            <i class="fas fa-route me-2"></i>
-                            {{ _('Plan Trip') }}
-                        </a>
+                    <div class="vk-field">
+                        <label for="s-in"><i class="far fa-calendar"></i>{{ _('Check-in') }}</label>
+                        <input id="s-in" type="date" name="check_in" data-vk-date="start">
                     </div>
-                    <div class="hero-stats mt-4">
-                        <div class="row text-center">
-                            <div class="col-4">
-                                <div class="stat-item">
-                                    <h3 class="stat-number">500+</h3>
-                                    <p class="stat-label">{{ _('Hotels') }}</p>
-                                </div>
+                    <div class="vk-field">
+                        <label for="s-out"><i class="far fa-calendar"></i>{{ _('Check-out') }}</label>
+                        <input id="s-out" type="date" name="check_out" data-vk-date="end">
+                    </div>
+                    <div class="vk-field">
+                        <label for="s-guests"><i class="fas fa-user-group"></i>{{ _('Guests') }}</label>
+                        <select id="s-guests" name="guests">
+                            {% for n in range(1, 9) %}
+                                <option value="{{ n }}" {% if n == 2 %}selected{% endif %}>{{ n }} {{ _('guest') if n == 1 else _('guests') }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-lg btn-search">
+                        <i class="fas fa-magnifying-glass me-2"></i>{{ _('Search') }}
+                    </button>
+                </div>
+            </form>
+            <div class="vk-quick" aria-label="{{ _('Quick dates') }}">
+                <span>{{ _('Check-in:') }}</span>
+                <button type="button" class="vk-chip" data-vk-quick="0">{{ _('Today') }}</button>
+                <button type="button" class="vk-chip" data-vk-quick="1">{{ _('Tomorrow') }}</button>
+                <button type="button" class="vk-chip" data-vk-quick="weekend">{{ _('This weekend') }}</button>
+            </div>
+        </div>
+
+        <!-- Rides -->
+        <div id="panel-rides" role="tabpanel" aria-labelledby="tab-rides" hidden>
+            <form action="{{ url_for('vehicle_rentals') }}" method="GET" class="vk-search-body">
+                <div class="vk-search-grid vk-search-grid--vehicles">
+                    <div class="vk-field">
+                        <label for="r-city"><i class="fas fa-location-dot"></i>{{ _('Pick-up city') }}</label>
+                        <input id="r-city" type="text" name="search" placeholder="{{ _('Where do you need a ride?') }}"
+                               autocomplete="off" list="vk-cities">
+                    </div>
+                    <div class="vk-field">
+                        <label for="r-pickup"><i class="far fa-calendar"></i>{{ _('Pickup') }}</label>
+                        <input id="r-pickup" type="date" name="pickup_date" data-vk-date="start">
+                    </div>
+                    <div class="vk-field">
+                        <label for="r-return"><i class="far fa-calendar"></i>{{ _('Return') }}</label>
+                        <input id="r-return" type="date" name="return_date" data-vk-date="end">
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-lg btn-search">
+                        <i class="fas fa-magnifying-glass me-2"></i>{{ _('Find rides') }}
+                    </button>
+                </div>
+            </form>
+            <div class="vk-quick">
+                <span>{{ _('Popular:') }}</span>
+                <a class="vk-chip" href="{{ url_for('vehicle_rentals', vehicle_type='scooty') }}">{{ _('Scooty') }}</a>
+                <a class="vk-chip" href="{{ url_for('vehicle_rentals', vehicle_type='car') }}">{{ _('Self-drive car') }}</a>
+                <a class="vk-chip" href="{{ url_for('vehicle_rentals', vehicle_type='bike') }}">{{ _('Bike') }}</a>
+            </div>
+        </div>
+
+        <datalist id="vk-cities">
+            {% for c in ['Agra', 'Bengaluru', 'Chennai', 'Delhi', 'Goa', 'Hyderabad', 'Jaipur', 'Kochi', 'Kolkata', 'Mumbai', 'Mysuru', 'Pune', 'Udaipur', 'Varanasi', 'Visakhapatnam'] %}
+                <option value="{{ c }}"></option>
+            {% endfor %}
+        </datalist>
+    </div>
+</div>
+
+<!-- Trust strip -->
+<section class="container pt-4 pt-md-5">
+    <div class="vk-trust">
+        <div class="vk-trust-item">
+            <div class="ico"><i class="fas fa-shield-halved"></i></div>
+            <div><strong>{{ _('Verified listings') }}</strong><span>{{ _('Every hotel and rental partner is approved before going live') }}</span></div>
+        </div>
+        <div class="vk-trust-item">
+            <div class="ico"><i class="fas fa-indian-rupee-sign"></i></div>
+            <div><strong>{{ _('Clear prices') }}</strong><span>{{ _('Totals in rupees before you book, no surprises') }}</span></div>
+        </div>
+        <div class="vk-trust-item">
+            <div class="ico"><i class="fas fa-calendar-check"></i></div>
+            <div><strong>{{ _('Live availability') }}</strong><span>{{ _('Rooms and vehicles checked for your exact dates') }}</span></div>
+        </div>
+        <div class="vk-trust-item">
+            <div class="ico"><i class="fas fa-language"></i></div>
+            <div><strong>{{ _('Your language') }}</strong><span>{{ _('Built-in translator and voice help on the road') }}</span></div>
+        </div>
+    </div>
+</section>
+
+<!-- Featured stays -->
+{% if hotels %}
+<section class="vk-section pb-0">
+    <div class="container">
+        <div class="vk-section-head">
+            <div>
+                <h2>{{ _('Top-rated stays') }}</h2>
+                <p>{{ _('Highest rated by guests who actually stayed there') }}</p>
+            </div>
+            <a href="{{ url_for('hotels', sort_by='rating', sort_order='desc') }}" class="btn btn-outline-primary btn-sm">{{ _('See all hotels') }} <i class="fas fa-arrow-right ms-1"></i></a>
+        </div>
+        <div class="row g-3">
+            {% for hotel in hotels %}
+            <div class="col-sm-6 col-lg-4 vk-reveal">
+                <a href="{{ url_for('hotel_detail', hotel_id=hotel.id) }}" class="card hotel-card h-100 text-reset overflow-hidden">
+                    <div class="vk-result-media" style="aspect-ratio: 16/10; min-height: 0;">
+                        {% if hotel.images %}
+                            <img src="{{ hotel.images|media }}" alt="" loading="lazy">
+                        {% else %}
+                            <div class="vk-media-fallback"><i class="fas fa-hotel"></i></div>
+                        {% endif %}
+                    </div>
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                            <h3 class="h6 mb-0">{{ hotel.name }}</h3>
+                            {% if hotel.rating > 0 %}
+                                <span class="vk-rating"><i class="fas fa-star"></i>{{ "%.1f"|format(hotel.rating) }}</span>
+                            {% else %}
+                                <span class="vk-rating is-empty">{{ _('New') }}</span>
+                            {% endif %}
+                        </div>
+                        <p class="text-muted small mb-3"><i class="fas fa-location-dot me-1"></i>{{ hotel.city }}{% if hotel.state and hotel.state != hotel.city %}, {{ hotel.state }}{% endif %}</p>
+                        <div class="d-flex justify-content-between align-items-end">
+                            <div>
+                                <div class="vk-price-from">{{ _('From') }}</div>
+                                <div class="vk-price">{{ hotel.price_per_night|inr }}<small> / {{ _('night') }}</small></div>
                             </div>
-                            <div class="col-4">
-                                <div class="stat-item">
-                                    <h3 class="stat-number">1000+</h3>
-                                    <p class="stat-label">{{ _('Vehicles') }}</p>
-                                </div>
-                            </div>
-                            <div class="col-4">
-                                <div class="stat-item">
-                                    <h3 class="stat-number">50+</h3>
-                                    <p class="stat-label">{{ _('Cities') }}</p>
-                                </div>
-                            </div>
+                            <span class="text-primary fw-semibold small">{{ _('View') }} <i class="fas fa-arrow-right ms-1"></i></span>
                         </div>
                     </div>
-                </div>
+                </a>
             </div>
-            <div class="col-lg-6">
-                <div class="hero-search-card">
-                    <div class="card shadow-lg border-0">
-                        <div class="card-header bg-gradient-primary text-white">
-                            <h5 class="mb-0">
-                                <i class="fas fa-map-marker-alt me-2"></i>
-                                {{ _('Find Your Perfect Stay') }}
-                            </h5>
-                        </div>
-                        <div class="card-body p-4">
-                            <form action="{{ url_for('hotels') }}" method="GET">
-                                <div class="row g-3">
-                                    <div class="col-12">
-                                        <label class="form-label fw-bold">{{ _('Destination') }}</label>
-                                        <div class="input-group">
-                                            <span class="input-group-text bg-light">
-                                                <i class="fas fa-map-marker-alt text-primary"></i>
-                                            </span>
-                                            <input type="text" class="form-control form-control-lg" name="search" 
-                                                   placeholder="{{ _('Where are you going?') }}" required>
-                                        </div>
-                                    </div>
-                                    <div class="col-md-6">
-                                        <label class="form-label fw-bold">{{ _('Check-in Date') }}</label>
-                                        <div class="input-group">
-                                            <span class="input-group-text bg-light">
-                                                <i class="fas fa-calendar-alt text-primary"></i>
-                                            </span>
-                                            <input type="date" class="form-control" name="check_in" required>
-                                        </div>
-                                    </div>
-                                    <div class="col-md-6">
-                                        <label class="form-label fw-bold">{{ _('Check-out Date') }}</label>
-                                        <div class="input-group">
-                                            <span class="input-group-text bg-light">
-                                                <i class="fas fa-calendar-alt text-primary"></i>
-                                            </span>
-                                            <input type="date" class="form-control" name="check_out" required>
-                                        </div>
-                                    </div>
-                                    <div class="col-12">
-                                        <label class="form-label fw-bold">{{ _('Guests') }}</label>
-                                        <div class="input-group">
-                                            <span class="input-group-text bg-light">
-                                                <i class="fas fa-users text-primary"></i>
-                                            </span>
-                                            <select class="form-control" name="guests" required>
-                                                <option value="1">{{ _('1 Guest') }}</option>
-                                                <option value="2" selected>{{ _('2 Guests') }}</option>
-                                                <option value="3">{{ _('3 Guests') }}</option>
-                                                <option value="4">{{ _('4+ Guests') }}</option>
-                                            </select>
-                                        </div>
-                                    </div>
-                                    <div class="col-12">
-                                        <button type="submit" class="btn btn-primary btn-lg w-100">
-                                            <i class="fas fa-search me-2"></i>
-                                            {{ _('Search Hotels') }}
-                                        </button>
-                                    </div>
-                                </div>
-                            </form>
-                        </div>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+{% endif %}
+
+<!-- Destinations -->
+<section class="vk-section">
+    <div class="container">
+        <div class="vk-section-head">
+            <div>
+                <h2>{{ _('Where people are heading') }}</h2>
+                <p>{{ _('Pick a city to see stays there') }}</p>
+            </div>
+        </div>
+        {% set destinations = [
+            ('Jaipur', 'Forts and bazaars', '1599661046289-e31897846e41'),
+            ('Agra', 'The Taj and beyond', '1564507592333-c60657eea523'),
+            ('Mumbai', 'Sea face and street food', '1570168007204-dfb528c6958f'),
+            ('Delhi', 'History on every corner', '1587474260584-136574528ed5'),
+            ('Kerala', 'Backwaters and houseboats', '1602216056096-3b40cc0c9944'),
+            ('Goa', 'Beaches and slow days', '1512343879784-a960bf40e7f2'),
+        ] %}
+        <div class="row g-3">
+            {% for city, tagline, photo in destinations %}
+            <div class="col-6 col-md-4 col-lg-2 vk-reveal">
+                <a class="vk-dest" href="{{ url_for('hotels', search=city) }}">
+                    <img src="https://images.unsplash.com/photo-{{ photo }}?auto=format&fit=crop&w=480&h=600&q=70" alt="{{ city }}" loading="lazy">
+                    <div class="meta">
+                        <strong>{{ city }}</strong>
+                        <span>{{ _(tagline) }}</span>
                     </div>
-                </div>
+                </a>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+
+<!-- How it works -->
+<section class="vk-section pt-0">
+    <div class="container">
+        <div class="vk-section-head">
+            <div>
+                <h2>{{ _('Booked in three steps') }}</h2>
+                <p>{{ _('No phone calls, no back-and-forth') }}</p>
+            </div>
+            {% if stats and stats.hotels %}
+            <div class="d-flex gap-4 text-center">
+                <div><div class="fs-4 fw-bold text-dark">{{ stats.hotels }}</div><div class="small text-muted">{{ _('hotels') }}</div></div>
+                <div><div class="fs-4 fw-bold text-dark">{{ stats.vehicles }}</div><div class="small text-muted">{{ _('vehicles') }}</div></div>
+                <div><div class="fs-4 fw-bold text-dark">{{ stats.cities }}</div><div class="small text-muted">{{ _('cities') }}</div></div>
+            </div>
+            {% endif %}
+        </div>
+        <div class="vk-steps">
+            <div class="vk-step vk-reveal">
+                <h3>{{ _('Search your dates') }}</h3>
+                <p>{{ _('See only what is actually free for your check-in and check-out.') }}</p>
+            </div>
+            <div class="vk-step vk-reveal">
+                <h3>{{ _('Pick and review') }}</h3>
+                <p>{{ _('Compare room types, vehicles and the full price in rupees before you commit.') }}</p>
+            </div>
+            <div class="vk-step vk-reveal">
+                <h3>{{ _('Get confirmed') }}</h3>
+                <p>{{ _('The owner accepts your request and your booking reference is ready in My trips.') }}</p>
             </div>
         </div>
     </div>
 </section>
 
-<!-- Features Section -->
-<section class="features-section py-5 bg-light">
+<!-- Trip tools -->
+<section class="vk-section pt-0">
     <div class="container">
-        <div class="row text-center mb-5">
-            <div class="col-12">
-                <h2 class="section-title">{{ _('Why Choose VoyagerKit?') }}</h2>
-                <p class="section-subtitle">{{ _('Experience the best in travel and accommodation') }}</p>
+        <div class="vk-section-head">
+            <div>
+                <h2>{{ _('Handy on the road') }}</h2>
+                <p>{{ _('Free tools for the parts of travel that are not a booking') }}</p>
             </div>
         </div>
-        <div class="row g-4">
-            <div class="col-lg-4 col-md-6">
-                <div class="feature-card text-center h-100">
-                    <div class="feature-icon bg-primary">
-                        <i class="fas fa-hotel"></i>
-                    </div>
-                    <h4>{{ _('Premium Hotels') }}</h4>
-                    <p>{{ _('Discover luxury accommodations and boutique hotels in the world\'s most beautiful destinations.') }}</p>
-                </div>
+        <div class="row g-3">
+            <div class="col-md-6 col-lg-3">
+                <a class="vk-tool" href="{{ url_for('itinerary_generator') }}">
+                    <div class="ico"><i class="fas fa-route"></i></div>
+                    <div><h3>{{ _('Itinerary planner') }}</h3><p>{{ _('A day plan for any city, built around your time.') }}</p></div>
+                </a>
             </div>
-            <div class="col-lg-4 col-md-6">
-                <div class="feature-card text-center h-100">
-                    <div class="feature-icon bg-success">
-                        <i class="fas fa-shield-alt"></i>
-                    </div>
-                    <h4>{{ _('Secure Booking') }}</h4>
-                    <p>{{ _('Book with confidence using our secure payment system and instant confirmation.') }}</p>
-                </div>
+            <div class="col-md-6 col-lg-3">
+                <a class="vk-tool" href="{{ url_for('location_blog') }}">
+                    <div class="ico"><i class="fas fa-map-location-dot"></i></div>
+                    <div><h3>{{ _('Destination guides') }}</h3><p>{{ _('History, sights and tips for where you are going.') }}</p></div>
+                </a>
             </div>
-            <div class="col-lg-4 col-md-6">
-                <div class="feature-card text-center h-100">
-                    <div class="feature-icon bg-info">
-                        <i class="fas fa-headset"></i>
-                    </div>
-                    <h4>{{ _('24/7 Support') }}</h4>
-                    <p>{{ _('Get help anytime with our round-the-clock customer support team.') }}</p>
-                </div>
+            <div class="col-md-6 col-lg-3">
+                <a class="vk-tool" href="{{ url_for('food_recommendations') }}">
+                    <div class="ico"><i class="fas fa-utensils"></i></div>
+                    <div><h3>{{ _('Local food finder') }}</h3><p>{{ _('What to eat in each city, veg and non-veg.') }}</p></div>
+                </a>
             </div>
-            <div class="col-lg-4 col-md-6">
-                <div class="feature-card text-center h-100">
-                    <div class="feature-icon bg-warning">
-                        <i class="fas fa-mobile-alt"></i>
-                    </div>
-                    <h4>{{ _('Mobile Friendly') }}</h4>
-                    <p>{{ _('Book and manage your stays on any device with our responsive platform.') }}</p>
-                </div>
-            </div>
-            <div class="col-lg-4 col-md-6">
-                <div class="feature-card text-center h-100">
-                    <div class="feature-icon bg-danger">
-                        <i class="fas fa-star"></i>
-                    </div>
-                    <h4>{{ _('Verified Reviews') }}</h4>
-                    <p>{{ _('Read authentic reviews from verified guests to make informed decisions.') }}</p>
-                </div>
-            </div>
-            <div class="col-lg-4 col-md-6">
-                <div class="feature-card text-center h-100">
-                    <div class="feature-icon bg-secondary">
-                        <i class="fas fa-percentage"></i>
-                    </div>
-                    <h4>{{ _('Best Prices') }}</h4>
-                    <p>{{ _('Find the best deals and exclusive offers on hotels worldwide.') }}</p>
-                </div>
-            </div>
-            <div class="col-lg-4 col-md-6">
-                <div class="feature-card text-center h-100">
-                    <div class="feature-icon bg-primary">
-                        <i class="fas fa-route"></i>
-                    </div>
-                    <h4>{{ _('AI Itinerary Generator') }}</h4>
-                    <p>{{ _('Get personalized 15/30/60-minute itineraries for any city with AI-powered recommendations.') }}</p>
-                </div>
-            </div>
-            <div class="col-lg-4 col-md-6">
-                <div class="feature-card text-center h-100">
-                    <div class="feature-icon bg-success">
-                        <i class="fas fa-map-marked-alt"></i>
-                    </div>
-                    <h4>{{ _('Smart Planning') }}</h4>
-                    <p>{{ _('Start from your exact location and get optimized routes for maximum exploration.') }}</p>
-                </div>
-            </div>
-            <div class="col-lg-4 col-md-6">
-                <div class="feature-card text-center h-100">
-                    <div class="feature-icon bg-info">
-                        <i class="fas fa-car"></i>
-                    </div>
-                    <h4>{{ _('Vehicle Rentals') }}</h4>
-                    <p>{{ _('Rent cars, bikes, and other vehicles for your travel needs with competitive prices.') }}</p>
-                </div>
-            </div>
-        </div>
-    </div>
-</section>
-
-<!-- Popular Destinations -->
-<section class="destinations-section py-5 bg-light">
-    <div class="container">
-        <div class="row text-center mb-5">
-            <div class="col-12">
-                <h2 class="section-title">{{ _('Popular Destinations') }}</h2>
-                <p class="section-subtitle">{{ _('Explore the world\'s most beautiful places') }}</p>
-            </div>
-        </div>
-        <div class="row g-4">
-            <div class="col-lg-4 col-md-6">
-                <div class="destination-card">
-                    <div class="destination-image">
-                        <img src="https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=400&h=300&fit=crop" 
-                             alt="Paris" class="img-fluid">
-                        <div class="destination-overlay">
-                            <h4>Paris</h4>
-                            <p>{{ _('City of Light') }}</p>
-                            <a href="{{ url_for('hotels') }}?city=Paris" class="btn btn-light btn-sm">
-                                {{ _('Explore Hotels') }}
-                            </a>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div class="col-lg-4 col-md-6">
-                <div class="destination-card">
-                    <div class="destination-image">
-                        <img src="https://images.unsplash.com/photo-1539650116574-75c0c6d73c6e?w=400&h=300&fit=crop" 
-                             alt="Tokyo" class="img-fluid">
-                        <div class="destination-overlay">
-                            <h4>Tokyo</h4>
-                            <p>{{ _('Modern Metropolis') }}</p>
-                            <a href="{{ url_for('hotels') }}?city=Tokyo" class="btn btn-light btn-sm">
-                                {{ _('Explore Hotels') }}
-                            </a>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div class="col-lg-4 col-md-6">
-                <div class="destination-card">
-                    <div class="destination-image">
-                        <img src="https://images.unsplash.com/photo-1512453979798-5ea266f8880c?w=400&h=300&fit=crop" 
-                             alt="New York" class="img-fluid">
-                        <div class="destination-overlay">
-                            <h4>New York</h4>
-                            <p>{{ _('The Big Apple') }}</p>
-                            <a href="{{ url_for('hotels') }}?city=New York" class="btn btn-light btn-sm">
-                                {{ _('Explore Hotels') }}
-                            </a>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-</section>
-
-<!-- Stats Section -->
-<section class="stats-section py-5">
-    <div class="container">
-        <div class="row text-center">
-            <div class="col-lg-3 col-md-6 mb-4">
-                <div class="stat-item">
-                    <h3 class="stat-number">10,000+</h3>
-                    <p class="stat-label">{{ _('Hotels Worldwide') }}</p>
-                </div>
-            </div>
-            <div class="col-lg-3 col-md-6 mb-4">
-                <div class="stat-item">
-                    <h3 class="stat-number">1M+</h3>
-                    <p class="stat-label">{{ _('Happy Travelers') }}</p>
-                </div>
-            </div>
-            <div class="col-lg-3 col-md-6 mb-4">
-                <div class="stat-item">
-                    <h3 class="stat-number">50+</h3>
-                    <p class="stat-label">{{ _('Countries') }}</p>
-                </div>
-            </div>
-            <div class="col-lg-3 col-md-6 mb-4">
-                <div class="stat-item">
-                    <h3 class="stat-number">24/7</h3>
-                    <p class="stat-label">{{ _('Customer Support') }}</p>
-                </div>
-            </div>
-        </div>
-    </div>
-</section>
-
-<!-- CTA Section -->
-<section class="cta-section py-5 bg-primary text-white">
-    <div class="container">
-        <div class="row align-items-center">
-            <div class="col-lg-8">
-                <h3 class="mb-3">{{ _('Ready to Start Your Journey?') }}</h3>
-                <p class="mb-0">{{ _('Join thousands of travelers who trust TourismHub for their accommodation needs.') }}</p>
-            </div>
-            <div class="col-lg-4 text-lg-end">
-                <a href="{{ url_for('register') }}" class="btn btn-warning btn-lg">
-                    <i class="fas fa-rocket me-2"></i>
-                    {{ _('Get Started Now') }}
+            <div class="col-md-6 col-lg-3">
+                <a class="vk-tool" href="{{ url_for('translator') }}">
+                    <div class="ico"><i class="fas fa-language"></i></div>
+                    <div><h3>{{ _('Translator') }}</h3><p>{{ _('Type or speak, and hear it back in the local language.') }}</p></div>
                 </a>
             </div>
         </div>
     </div>
 </section>
 
-<style>
-.hero-section {
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-    position: relative;
-    min-height: 100vh;
-    display: flex;
-    align-items: center;
-}
+<!-- Partner CTA -->
+<section class="container">
+    <div class="vk-cta d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3">
+        <div>
+            <h2 class="h3 mb-1">{{ _('Run a hotel or a rental fleet?') }}</h2>
+            <p class="mb-0">{{ _('List it for free, manage availability and accept bookings from one dashboard.') }}</p>
+        </div>
+        <a href="{{ url_for('register') }}" class="btn btn-warning btn-lg flex-shrink-0">{{ _('Become a partner') }}</a>
+    </div>
+</section>
+{% endblock %}
 
-.hero-overlay {
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: rgba(0, 0, 0, 0.3);
-}
-
-.hero-content {
-    position: relative;
-    z-index: 2;
-}
-
-.hero-title {
-    font-size: 3.5rem;
-    font-weight: 700;
-    line-height: 1.2;
-}
-
-.hero-subtitle {
-    font-size: 1.2rem;
-    opacity: 0.9;
-}
-
-.hero-search-card {
-    position: relative;
-    z-index: 2;
-}
-
-.features-section {
-    padding: 80px 0;
-}
-
-.section-title {
-    font-size: 2.5rem;
-    font-weight: 700;
-    color: #333;
-    margin-bottom: 1rem;
-}
-
-.section-subtitle {
-    font-size: 1.1rem;
-    color: #666;
-    margin-bottom: 0;
-}
-
-.feature-card {
-    padding: 2rem;
-    border-radius: 15px;
-    transition: transform 0.3s ease, box-shadow 0.3s ease;
-    height: 100%;
-}
-
-.feature-card:hover {
-    transform: translateY(-10px);
-    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
-}
-
-.feature-icon {
-    width: 80px;
-    height: 80px;
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    margin: 0 auto 1.5rem;
-    color: white;
-    font-size: 2rem;
-}
-
-.feature-card h4 {
-    font-size: 1.5rem;
-    font-weight: 600;
-    margin-bottom: 1rem;
-    color: #333;
-}
-
-.feature-card p {
-    color: #666;
-    line-height: 1.6;
-}
-
-.destinations-section {
-    padding: 80px 0;
-}
-
-.destination-card {
-    border-radius: 15px;
-    overflow: hidden;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
-    transition: transform 0.3s ease;
-}
-
-.destination-card:hover {
-    transform: translateY(-10px);
-}
-
-.destination-image {
-    position: relative;
-    overflow: hidden;
-}
-
-.destination-image img {
-    width: 100%;
-    height: 250px;
-    object-fit: cover;
-    transition: transform 0.3s ease;
-}
-
-.destination-card:hover .destination-image img {
-    transform: scale(1.1);
-}
-
-.destination-overlay {
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: linear-gradient(45deg, rgba(0, 0, 0, 0.7), rgba(0, 0, 0, 0.3));
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    color: white;
-    text-align: center;
-    opacity: 0;
-    transition: opacity 0.3s ease;
-}
-
-.destination-card:hover .destination-overlay {
-    opacity: 1;
-}
-
-.destination-overlay h4 {
-    font-size: 2rem;
-    font-weight: 700;
-    margin-bottom: 0.5rem;
-}
-
-.destination-overlay p {
-    font-size: 1.1rem;
-    margin-bottom: 1.5rem;
-    opacity: 0.9;
-}
-
-.stats-section {
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-    color: white;
-}
-
-.stat-item {
-    padding: 2rem 1rem;
-}
-
-.stat-number {
-    font-size: 3rem;
-    font-weight: 700;
-    margin-bottom: 0.5rem;
-    color: #ffc107;
-}
-
-.stat-label {
-    font-size: 1.1rem;
-    opacity: 0.9;
-    margin-bottom: 0;
-}
-
-.cta-section {
-    padding: 60px 0;
-}
-
-@media (max-width: 768px) {
-    .hero-title {
-        font-size: 2.5rem;
-    }
-    
-    .hero-subtitle {
-        font-size: 1rem;
-    }
-    
-    .section-title {
-        font-size: 2rem;
-    }
-    
-    .feature-card {
-        padding: 1.5rem;
-    }
-    
-    .stat-number {
-        font-size: 2.5rem;
-    }
-}
-</style>
-
+{% block scripts %}
 <script>
-document.addEventListener('DOMContentLoaded', function() {
-    // Set minimum date to today for date inputs
-    const today = new Date().toISOString().split('T')[0];
-    const checkInInput = document.querySelector('input[name="check_in"]');
-    const checkOutInput = document.querySelector('input[name="check_out"]');
-    
-    if (checkInInput) {
-        checkInInput.setAttribute('min', today);
-    }
-    
-    if (checkOutInput) {
-        checkOutInput.setAttribute('min', today);
-    }
-    
-    // Update check-out minimum date when check-in changes
-    if (checkInInput && checkOutInput) {
-        checkInInput.addEventListener('change', function() {
-            const checkInDate = new Date(this.value);
-            const nextDay = new Date(checkInDate);
-            nextDay.setDate(nextDay.getDate() + 1);
-            checkOutInput.setAttribute('min', nextDay.toISOString().split('T')[0]);
+(function () {
+    // Search tabs (keyboard accessible)
+    const tabs = Array.from(document.querySelectorAll('.vk-search-tab'));
+    function select(tab) {
+        tabs.forEach(t => {
+            const on = t === tab;
+            t.setAttribute('aria-selected', on);
+            t.tabIndex = on ? 0 : -1;
+            document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
         });
     }
-});
+    tabs.forEach((tab, i) => {
+        tab.addEventListener('click', () => select(tab));
+        tab.addEventListener('keydown', e => {
+            if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+            const next = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+            select(next); next.focus();
+        });
+    });
+
+    // Quick date chips
+    const checkIn = document.getElementById('s-in');
+    const checkOut = document.getElementById('s-out');
+    function iso(d) { return d.toISOString().slice(0, 10); }
+    document.querySelectorAll('[data-vk-quick]').forEach(chip => {
+        chip.addEventListener('click', () => {
+            const v = chip.dataset.vkQuick;
+            const start = new Date();
+            start.setMinutes(start.getMinutes() - start.getTimezoneOffset());
+            if (v === 'weekend') {
+                const toSat = (6 - start.getUTCDay() + 7) % 7;
+                start.setUTCDate(start.getUTCDate() + toSat);
+            } else {
+                start.setUTCDate(start.getUTCDate() + Number(v));
+            }
+            const end = new Date(start);
+            end.setUTCDate(end.getUTCDate() + (v === 'weekend' ? 2 : 1));
+            checkIn.value = iso(start);
+            checkOut.min = iso(new Date(start.getTime() + 864e5));
+            checkOut.value = iso(end);
+            document.querySelectorAll('[data-vk-quick]').forEach(c => c.classList.toggle('is-active', c === chip));
+        });
+    });
+})();
 </script>
 {% endblock %}

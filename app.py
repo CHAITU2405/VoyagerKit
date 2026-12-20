@@ -300,21 +300,52 @@ def to_json_filter(obj):
     except (TypeError, ValueError):
         return '[]'
 
-@app.template_filter('tojson')
-def tojson_filter(obj):
-    """Convert Python object to JSON string (alias for to_json)"""
+# Note: templates use Flask's built-in |tojson, which marks output safe and escapes
+# <, >, & and ' so values can be embedded in <script> blocks without being HTML-escaped.
+
+def _format_inr(amount, decimals=0):
+    """Format a number as Indian Rupees with lakh/crore digit grouping, e.g. ₹1,23,456."""
     try:
-        return json.dumps(obj)
-    except (TypeError, ValueError):
-        return '[]'
+        value = float(amount)
+    except (ValueError, TypeError):
+        value = 0.0
+    sign = '-' if value < 0 else ''
+    text_value = f"{abs(value):.{decimals}f}"
+    whole, _, frac = text_value.partition('.')
+    if len(whole) > 3:
+        head, tail = whole[:-3], whole[-3:]
+        groups = []
+        while len(head) > 2:
+            groups.insert(0, head[-2:])
+            head = head[:-2]
+        if head:
+            groups.insert(0, head)
+        whole = ','.join(groups + [tail])
+    return f"{sign}₹{whole}" + (f".{frac}" if frac else '')
 
 @app.template_filter('format_currency')
 def format_currency_filter(amount):
-    """Format number as currency"""
-    try:
-        return f"${float(amount):.2f}"
-    except (ValueError, TypeError):
-        return "$0.00"
+    """Format number as currency (INR, two decimals)"""
+    return _format_inr(amount, 2)
+
+@app.template_filter('inr')
+def inr_filter(amount, decimals=0):
+    """Format number as INR, whole rupees by default"""
+    return _format_inr(amount, decimals)
+
+@app.template_filter('media')
+def media_filter(path):
+    """Resolve a stored image reference: absolute URLs pass through, upload paths go via /static."""
+    if not path:
+        return ''
+    path = str(path).strip()
+    if path.startswith(('http://', 'https://', '//', 'data:')):
+        return path
+    return url_for('static', filename=path.lstrip('/'))
+
+@app.context_processor
+def inject_layout_globals():
+    return {'now_year': datetime.now().year}
 
 # Translation helper functions
 def get_lang_code(lang_key: str) -> str:
@@ -502,7 +533,8 @@ def get_food_recommendations(city):
     return nearest, foods["veg"][:3], foods["nonveg"][:3]
 
 # Gemini AI Configuration
-GEMINI_API_KEY = "AIzaSyDpreWSSGLb7SD6nnJR-zKK0RQB1bY5cRY"
+# Set GEMINI_API_KEY in the environment (the key previously committed here was revoked by Google)
+GEMINI_API_KEY = os.getenv('GEMINI_API_KEY') or os.getenv('GOOGLE_API_KEY', '')
 genai.configure(api_key=GEMINI_API_KEY)
 
 def get_available_models():
@@ -639,8 +671,20 @@ def load_user(user_id):
 # Routes
 @app.route('/')
 def index():
-    approved_hotels = Hotel.query.filter_by(is_approved=True).limit(6).all()
-    return render_template('index.html', hotels=approved_hotels)
+    approved_hotels = (Hotel.query.filter_by(is_approved=True)
+                       .order_by(Hotel.rating.desc(), Hotel.created_at.desc())
+                       .limit(6).all())
+    hotel_cities = {c for (c,) in db.session.query(Hotel.city).filter_by(is_approved=True).distinct()}
+    rental_cities = {c for (c,) in db.session.query(VehicleRental.city).filter_by(is_approved=True).distinct()}
+    stats = {
+        'hotels': Hotel.query.filter_by(is_approved=True).count(),
+        'vehicles': (db.session.query(db.func.coalesce(db.func.sum(Vehicle.total_vehicles), 0))
+                     .join(VehicleRental, Vehicle.rental_company_id == VehicleRental.id)
+                     .filter(VehicleRental.is_approved.is_(True), Vehicle.is_active.is_(True))
+                     .scalar()),
+        'cities': len({c.strip().title() for c in (hotel_cities | rental_cities) if c}),
+    }
+    return render_template('index.html', hotels=approved_hotels, stats=stats)
 
 @app.route('/register', methods=['GET', 'POST'])
 def register():
@@ -652,6 +696,8 @@ def register():
         last_name = request.form['last_name']
         phone = request.form.get('phone')
         role = request.form.get('role', 'user')
+        if role not in ('user', 'hotel', 'vehicle_rental'):
+            role = 'user'  # admin roles are never self-assigned
         
         # Check if user already exists
         if User.query.filter_by(username=username).first():
@@ -684,14 +730,18 @@ def register():
 @app.route('/login', methods=['GET', 'POST'])
 def login():
     if request.method == 'POST':
-        username = request.form['username']
+        username = request.form['username'].strip()
         password = request.form['password']
         
-        user = User.query.filter_by(username=username).first()
+        # The form label says "Username or email", so accept either
+        user = User.query.filter((User.username == username) | (User.email == username)).first()
         
         if user and user.password_hash == password:
-            login_user(user)
-            next_page = request.args.get('next')
+            login_user(user, remember=bool(request.form.get('remember')))
+            next_page = request.args.get('next') or request.form.get('next')
+            # Only follow same-site paths (the hotel page sends people here with ?next=)
+            if next_page and (not next_page.startswith('/') or next_page.startswith('//')):
+                next_page = None
             
             # Check if vehicle rental owner needs to complete profile
             if user.role == 'vehicle_rental' and not user.profile_completed:
@@ -703,7 +753,7 @@ def login():
             
             return redirect(next_page) if next_page else redirect(url_for('dashboard'))
         else:
-            flash('Invalid username or password!', 'error')
+            flash('That username/email and password do not match.', 'error')
     
     return render_template('login.html')
 
@@ -840,7 +890,7 @@ def complete_hotel_profile():
         current_user.profile_completed = True
         db.session.commit()
         
-        flash('Hotel profile completed successfully! Welcome to TourismHub! Your hotel is now pending approval.', 'success')
+        flash('Hotel profile completed successfully! Welcome to VoyagerKit! Your hotel is now pending approval.', 'success')
         return redirect(url_for('hotel_dashboard'))
     
     return render_template('complete_hotel_profile.html')
@@ -1398,15 +1448,15 @@ def book_room_type(room_type_id):
             check_out = datetime.strptime(check_out_str, '%Y-%m-%d').date()
         except ValueError:
             flash('Invalid date format!', 'error')
-            return redirect(url_for('book_room_type', room_type_id=room_type_id))
+            return redirect(url_for('book_room_type', room_type_id=room_type_id, check_in=check_in_str, check_out=check_out_str, rooms=rooms, guests=guests))
         
         if check_in >= check_out:
             flash('Check-out date must be after check-in date!', 'error')
-            return redirect(url_for('book_room_type', room_type_id=room_type_id))
+            return redirect(url_for('book_room_type', room_type_id=room_type_id, check_in=check_in_str, check_out=check_out_str, rooms=rooms, guests=guests))
         
         if check_in < date.today():
             flash('Check-in date cannot be in the past!', 'error')
-            return redirect(url_for('book_room_type', room_type_id=room_type_id))
+            return redirect(url_for('book_room_type', room_type_id=room_type_id, check_in=check_in_str, check_out=check_out_str, rooms=rooms, guests=guests))
         
         # Check availability for the selected dates
         nights = (check_out - check_in).days
@@ -1426,7 +1476,7 @@ def book_room_type(room_type_id):
         
         if rooms > available_rooms:
             flash(f'Only {available_rooms} rooms available for the selected dates!', 'error')
-            return redirect(url_for('book_room_type', room_type_id=room_type_id))
+            return redirect(url_for('book_room_type', room_type_id=room_type_id, check_in=check_in_str, check_out=check_out_str, rooms=rooms, guests=guests))
         
         # Create booking
         booking = Booking(
@@ -1447,7 +1497,7 @@ def book_room_type(room_type_id):
         db.session.add(booking)
         db.session.commit()
         
-        flash('Booking created successfully! Please complete payment to confirm your reservation.', 'success')
+        flash('Booking request sent. The hotel will confirm it shortly.', 'success')
         return redirect(url_for('booking_confirmation', booking_id=booking.id))
     
     # GET request - show booking form
@@ -3589,10 +3639,36 @@ def init_db():
 
 
 # Vehicle Rental Routes
+def _parse_iso_date(value):
+    try:
+        return datetime.strptime(value, '%Y-%m-%d').date() if value else None
+    except ValueError:
+        return None
+
+def vehicle_units_free(vehicle, pickup_date, return_date):
+    """Fewest units of this vehicle that are free on any day in [pickup_date, return_date).
+
+    Single source of truth for rental availability: the listing, the fleet page,
+    the availability API and the booking check all use this rule.
+    """
+    total = vehicle.total_vehicles or 0
+    bookings = VehicleBooking.query.filter(
+        VehicleBooking.vehicle_id == vehicle.id,
+        VehicleBooking.status.in_(['pending', 'confirmed']),
+        VehicleBooking.pickup_date < return_date,
+        VehicleBooking.return_date > pickup_date
+    ).all()
+    free = total
+    day = pickup_date
+    while day < return_date:
+        booked = sum(1 for b in bookings if b.pickup_date <= day < b.return_date)
+        free = min(free, max(0, total - booked))
+        day += timedelta(days=1)
+    return free
+
 @app.route('/vehicle-rentals')
 def vehicle_rentals():
-    """Vehicle rentals listing page"""
-    # Get search and filter parameters
+    """Vehicle rentals listing: one result per bookable vehicle from approved fleets"""
     search = request.args.get('search', '').strip()
     city = request.args.get('city', '').strip()
     min_price = request.args.get('min_price', type=float)
@@ -3600,82 +3676,63 @@ def vehicle_rentals():
     vehicle_type = request.args.get('vehicle_type', '').strip()
     transmission = request.args.get('transmission', '').strip()
     fuel_type = request.args.get('fuel_type', '').strip()
-    sort_by = request.args.get('sort_by', 'name')
+    sort_by = request.args.get('sort_by', 'price')
     sort_order = request.args.get('sort_order', 'asc')
-    
-    # Build query - Show vehicles only from approved rental companies
-    query = VehicleRental.query.filter_by(is_approved=True)
-    
-    # Apply filters
+    pickup_date = _parse_iso_date(request.args.get('pickup_date'))
+    return_date = _parse_iso_date(request.args.get('return_date'))
+    if pickup_date and return_date and return_date <= pickup_date:
+        return_date = None
+
+    query = Vehicle.query.join(VehicleRental, Vehicle.rental_company_id == VehicleRental.id).filter(
+        VehicleRental.is_approved.is_(True), Vehicle.is_active.is_(True))
     if search:
-        # Search in rental company details and also in their vehicles
-        search_conditions = [
-            VehicleRental.name.ilike(f'%{search}%'),
-            VehicleRental.city.ilike(f'%{search}%'),
-            VehicleRental.description.ilike(f'%{search}%')
-        ]
-        
-        # Also search in vehicle make and model
-        vehicle_search_rentals = db.session.query(VehicleRental.id).join(Vehicle).filter(
-            or_(
-                Vehicle.make.ilike(f'%{search}%'),
-                Vehicle.model.ilike(f'%{search}%')
-            )
-        ).subquery()
-        
-        search_conditions.append(VehicleRental.id.in_(db.session.query(vehicle_search_rentals.c.id)))
-        
-        query = query.filter(or_(*search_conditions))
-    
+        like = f'%{search}%'
+        query = query.filter(or_(
+            Vehicle.make.ilike(like), Vehicle.model.ilike(like), Vehicle.vehicle_type.ilike(like),
+            VehicleRental.name.ilike(like), VehicleRental.city.ilike(like), VehicleRental.description.ilike(like)))
     if city:
         query = query.filter(VehicleRental.city.ilike(f'%{city}%'))
-    
-    # Apply sorting
-    if sort_by == 'name':
-        query = query.order_by(VehicleRental.name.asc() if sort_order == 'asc' else VehicleRental.name.desc())
-    elif sort_by == 'rating':
-        query = query.order_by(VehicleRental.rating.desc() if sort_order == 'desc' else VehicleRental.rating.asc())
-    elif sort_by == 'city':
-        query = query.order_by(VehicleRental.city.asc() if sort_order == 'asc' else VehicleRental.city.desc())
-    elif sort_by == 'price':
-        # For price sorting, we'll need to join with vehicles and sort by min price
-        query = query.order_by(VehicleRental.name.asc())  # Default fallback
-    
-    rentals = query.all()
-    
-    # Get available vehicles for each rental and apply vehicle-level filters
-    filtered_rentals = []
-    for rental in rentals:
-        vehicle_query = Vehicle.query.filter_by(
-            rental_company_id=rental.id,
-            is_active=True
-        )
-        
-        # Apply vehicle-level filters
-        if vehicle_type:
-            vehicle_query = vehicle_query.filter_by(vehicle_type=vehicle_type)
-        if transmission:
-            vehicle_query = vehicle_query.filter_by(transmission=transmission)
-        if fuel_type:
-            vehicle_query = vehicle_query.filter_by(fuel_type=fuel_type)
-        if min_price:
-            vehicle_query = vehicle_query.filter(Vehicle.price_per_day >= min_price)
-        if max_price:
-            vehicle_query = vehicle_query.filter(Vehicle.price_per_day <= max_price)
-        
-        available_vehicles = vehicle_query.all()
-        
-        # Only include rental if it has vehicles matching the filters
-        if available_vehicles:
-            rental.vehicles = available_vehicles
-            filtered_rentals.append(rental)
-    
-    # Get cities for filter dropdown
-    cities = db.session.query(VehicleRental.city).filter_by(is_approved=True).distinct().all()
-    cities = [city[0] for city in cities if city[0]]
-    
-    return render_template('vehicle_rentals.html', 
-                         rentals=filtered_rentals,
+    if transmission:
+        query = query.filter(Vehicle.transmission == transmission)
+    if fuel_type:
+        query = query.filter(Vehicle.fuel_type == fuel_type)
+    if min_price:
+        query = query.filter(Vehicle.price_per_day >= min_price)
+    if max_price:
+        query = query.filter(Vehicle.price_per_day <= max_price)
+
+    # Counts per vehicle type for the type chips (before the type filter itself)
+    type_counts = dict(query.with_entities(Vehicle.vehicle_type, db.func.count(Vehicle.id))
+                       .group_by(Vehicle.vehicle_type).all())
+    if vehicle_type:
+        query = query.filter(Vehicle.vehicle_type == vehicle_type)
+
+    sort_column = {
+        'price': Vehicle.price_per_day,
+        'rating': VehicleRental.rating,
+        'seats': Vehicle.seating_capacity,
+        'name': Vehicle.make,
+    }.get(sort_by, Vehicle.price_per_day)
+    query = query.order_by(sort_column.desc() if sort_order == 'desc' else sort_column.asc(),
+                           Vehicle.price_per_day.asc())
+    vehicles = query.all()
+
+    availability = {}
+    days = None
+    if pickup_date and return_date:
+        days = (return_date - pickup_date).days
+        availability = {v.id: vehicle_units_free(v, pickup_date, return_date) for v in vehicles}
+        vehicles.sort(key=lambda v: availability[v.id] == 0)  # sold-out last, order otherwise kept
+
+    cities = sorted({c for (c,) in db.session.query(VehicleRental.city)
+                     .filter(VehicleRental.is_approved.is_(True)).distinct() if c})
+
+    return render_template('vehicle_rentals.html',
+                         vehicles=vehicles,
+                         availability=availability,
+                         days=days,
+                         type_counts=type_counts,
+                         fleet_count=len({v.rental_company_id for v in vehicles}),
                          search=search,
                          city=city,
                          min_price=min_price,
@@ -3685,28 +3742,60 @@ def vehicle_rentals():
                          fuel_type=fuel_type,
                          sort_by=sort_by,
                          sort_order=sort_order,
+                         pickup_date=pickup_date.isoformat() if pickup_date else '',
+                         return_date=return_date.isoformat() if return_date else '',
                          cities=cities)
 
 @app.route('/vehicle-rental/<int:rental_id>')
 def vehicle_rental_detail(rental_id):
-    """Vehicle rental detail page"""
+    """Rental fleet page: company details and its vehicles, with availability for chosen dates"""
     rental = VehicleRental.query.get_or_404(rental_id)
-    
-    # Get available vehicles
-    available_vehicles = Vehicle.query.filter_by(
-        rental_company_id=rental_id,
-        is_active=True
-    ).all()
-    
-    # Get pickup and return dates from query parameters
-    pickup_date = request.args.get('pickup_date')
-    return_date = request.args.get('return_date')
-    
-    return render_template('vehicle_rental_detail.html', 
+    if not rental.is_approved and not (current_user.is_authenticated and
+                                       (current_user.id == rental.owner_id or current_user.role in ('admin', 'superadmin'))):
+        flash('This rental company is not available.', 'error')
+        return redirect(url_for('vehicle_rentals'))
+
+    vehicles = Vehicle.query.filter_by(rental_company_id=rental_id, is_active=True) \
+        .order_by(Vehicle.price_per_day.asc()).all()
+
+    pickup_date = _parse_iso_date(request.args.get('pickup_date'))
+    return_date = _parse_iso_date(request.args.get('return_date'))
+    availability, days = {}, None
+    if pickup_date and return_date and return_date > pickup_date:
+        days = (return_date - pickup_date).days
+        availability = {v.id: vehicle_units_free(v, pickup_date, return_date) for v in vehicles}
+    elif pickup_date and return_date:
+        return_date = None  # return before pickup: keep the pickup date, ask again for return
+
+    reviews = VehicleReview.query.filter_by(rental_company_id=rental_id, is_verified=True) \
+        .order_by(VehicleReview.created_at.desc()).all()
+
+    return render_template('vehicle_rental_detail.html',
                          rental=rental,
-                         vehicles=available_vehicles,
-                         pickup_date=pickup_date,
-                         return_date=return_date)
+                         vehicles=vehicles,
+                         availability=availability,
+                         days=days,
+                         reviews=reviews,
+                         pickup_date=pickup_date.isoformat() if pickup_date else '',
+                         return_date=return_date.isoformat() if return_date else '')
+
+@app.route('/api/reverse-geocode')
+def api_reverse_geocode():
+    """Turn browser coordinates into a readable address, keeping the map API key on the server"""
+    lat = request.args.get('lat', type=float)
+    lon = request.args.get('lon', type=float)
+    if lat is None or lon is None or not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        return jsonify({'error': 'lat and lon are required'}), 400
+    try:
+        resp = requests.get('https://api.openrouteservice.org/geocode/reverse',
+                            params={'api_key': ORS_API_KEY, 'point.lon': lon, 'point.lat': lat, 'size': 1},
+                            timeout=8)
+        features = resp.json().get('features') or []
+        if resp.ok and features:
+            return jsonify({'label': features[0]['properties'].get('label')})
+    except Exception:
+        pass
+    return jsonify({'label': None})
 
 @app.route('/book-vehicle/<int:vehicle_id>', methods=['GET', 'POST'])
 @login_required
@@ -3718,59 +3807,58 @@ def book_vehicle(vehicle_id):
     
     vehicle = Vehicle.query.get_or_404(vehicle_id)
     rental = vehicle.rental_company
+
+    # Upcoming hotel stays in the same city: offered as delivery addresses at checkout
+    stays = Booking.query.join(Hotel, Booking.hotel_id == Hotel.id).filter(
+        Booking.user_id == current_user.id,
+        Booking.status.in_(['pending', 'confirmed']),
+        Booking.check_out >= date.today(),
+        db.func.lower(Hotel.city) == (rental.city or '').lower()
+    ).order_by(Booking.check_in.asc()).all()
+
+    def show_form():
+        return render_template('book_vehicle.html', vehicle=vehicle, rental=rental, stays=stays)
     
     if request.method == 'POST':
-        pickup_date = datetime.strptime(request.form['pickup_date'], '%Y-%m-%d').date()
-        return_date = datetime.strptime(request.form['return_date'], '%Y-%m-%d').date()
-        pickup_time = datetime.strptime(request.form['pickup_time'], '%H:%M').time()
-        return_time = datetime.strptime(request.form['return_time'], '%H:%M').time()
-        pickup_location = request.form['pickup_location'].strip()
-        return_location = request.form['return_location'].strip()
-        drivers_license = request.form['drivers_license'].strip()
-        drivers_license_expiry = datetime.strptime(request.form['drivers_license_expiry'], '%Y-%m-%d').date()
+        try:
+            pickup_date = datetime.strptime(request.form['pickup_date'], '%Y-%m-%d').date()
+            return_date = datetime.strptime(request.form['return_date'], '%Y-%m-%d').date()
+            pickup_time = datetime.strptime(request.form['pickup_time'], '%H:%M').time()
+            return_time = datetime.strptime(request.form['return_time'], '%H:%M').time()
+            drivers_license_expiry = datetime.strptime(request.form['drivers_license_expiry'], '%Y-%m-%d').date()
+        except (KeyError, ValueError):
+            flash('Please fill in the pickup and return dates, times and licence expiry.', 'error')
+            return show_form()
+        pickup_location = request.form.get('pickup_location', '').strip()
+        return_location = request.form.get('return_location', '').strip() or pickup_location
+        drivers_license = request.form.get('drivers_license', '').strip().upper()
         special_requests = request.form.get('special_requests', '').strip()
+
+        if not pickup_location or not drivers_license:
+            flash('Please add a pickup location and your driving licence number.', 'error')
+            return show_form()
         
         # Validate dates
         if pickup_date >= return_date:
             flash('Return date must be after pickup date', 'error')
-            return render_template('book_vehicle.html', vehicle=vehicle, rental=rental)
+            return show_form()
         
         if pickup_date < date.today():
             flash('Pickup date cannot be in the past', 'error')
-            return render_template('book_vehicle.html', vehicle=vehicle, rental=rental)
+            return show_form()
+
+        if drivers_license_expiry < return_date:
+            flash('Your driving licence must be valid until the return date.', 'error')
+            return show_form()
         
-        # Calculate total amount
         days = (return_date - pickup_date).days
-        if days == 0:
-            days = 1  # Minimum 1 day
-        
         total_amount = vehicle.price_per_day * days
         
-        # Check vehicle availability
-        overlapping_bookings = VehicleBooking.query.filter(
-            VehicleBooking.vehicle_id == vehicle_id,
-            VehicleBooking.status.in_(['pending', 'confirmed']),
-            or_(
-                and_(
-                    VehicleBooking.pickup_date <= pickup_date,
-                    VehicleBooking.return_date > pickup_date
-                ),
-                and_(
-                    VehicleBooking.pickup_date < return_date,
-                    VehicleBooking.return_date >= return_date
-                ),
-                and_(
-                    VehicleBooking.pickup_date >= pickup_date,
-                    VehicleBooking.return_date <= return_date
-                )
-            )
-        ).count()
+        # Check vehicle availability (same per-day rule as the listing and fleet page)
+        if vehicle_units_free(vehicle, pickup_date, return_date) < 1:
+            flash('This vehicle is fully booked for those dates. Try other dates or another vehicle.', 'error')
+            return show_form()
         
-        if overlapping_bookings >= vehicle.available_vehicles:
-            flash('Vehicle not available for selected dates', 'error')
-            return render_template('book_vehicle.html', vehicle=vehicle, rental=rental)
-        
-        # Create booking
         booking = VehicleBooking(
             user_id=current_user.id,
             rental_company_id=rental.id,
@@ -3791,10 +3879,10 @@ def book_vehicle(vehicle_id):
         db.session.add(booking)
         db.session.commit()
         
-        flash('Vehicle booked successfully!', 'success')
+        flash('Booking request sent. The rental company will confirm it shortly.', 'success')
         return redirect(url_for('vehicle_booking_confirmation', booking_id=booking.id))
     
-    return render_template('book_vehicle.html', vehicle=vehicle, rental=rental)
+    return show_form()
 
 @app.route('/vehicle-booking-confirmation/<int:booking_id>')
 @login_required
@@ -3879,7 +3967,7 @@ def complete_vehicle_owner_profile():
         current_user.profile_completed = True
         db.session.commit()
         
-        flash('Profile completed successfully! Welcome to TourismHub Vehicle Rental!', 'success')
+        flash('Profile completed successfully! Welcome to VoyagerKit!', 'success')
         return redirect(url_for('vehicle_rental_dashboard'))
     
     return render_template('complete_vehicle_owner_profile.html')

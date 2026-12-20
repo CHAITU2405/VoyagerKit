@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Admin Dashboard - TourismHub{% endblock %}
+{% block title %}Admin Dashboard - VoyagerKit{% endblock %}
 
 {% block content %}
 <div class="container py-4">
@@ -56,7 +56,7 @@
             <div class="card dashboard-card text-center">
                 <div class="card-body">
                     <div class="dashboard-stat">
-                        <div class="number">${{ "%.2f"|format(bookings|sum(attribute='total_amount')) }}</div>
+                        <div class="number">{{ (bookings|sum(attribute='total_amount'))|inr }}</div>
                         <div class="label">Total Revenue</div>
                     </div>
                 </div>
@@ -109,10 +109,10 @@
                                                     {% endfor %}
                                                 </div>
                                             </td>
-                                            <td>${{ "%.2f"|format(hotel.price_per_night) }}</td>
+                                            <td>{{ (hotel.price_per_night)|inr }}</td>
                                             <td>{{ hotel.available_rooms }}/{{ hotel.total_rooms }}</td>
                                             <td>{{ hotel.bookings|length }}</td>
-                                            <td>${{ "%.2f"|format(hotel.bookings|sum(attribute='total_amount')) }}</td>
+                                            <td>{{ (hotel.bookings|sum(attribute='total_amount'))|inr }}</td>
                                         </tr>
                                     {% endfor %}
                                 </tbody>
@@ -163,7 +163,7 @@
                                             <td>{{ booking.check_in.strftime('%b %d, %Y') }}</td>
                                             <td>{{ booking.check_out.strftime('%b %d, %Y') }}</td>
                                             <td>{{ booking.rooms }}</td>
-                                            <td>${{ "%.2f"|format(booking.total_amount) }}</td>
+                                            <td>{{ (booking.total_amount)|inr }}</td>
                                             <td>
                                                 <span class="badge badge-{{ booking.status }}">
                                                     {{ booking.status.title() }}
@@ -255,7 +255,7 @@
                     {% for hotel in hotels %}
                         {% set hotel_bookings = hotel.bookings|length %}
                         {% set hotel_revenue = hotel.bookings|sum(attribute='total_amount') %}
-                        {% set _ = hotel_stats.append({'name': hotel.name, 'bookings': hotel_bookings, 'revenue': hotel_revenue}) %}
+                        {% set _x = hotel_stats.append({'name': hotel.name, 'bookings': hotel_bookings, 'revenue': hotel_revenue}) %}
                     {% endfor %}
                     {% set hotel_stats = hotel_stats|sort(attribute='revenue', reverse=true) %}
                     
@@ -268,7 +268,7 @@
                                     <small class="text-muted">{{ hotel_stat.bookings }} bookings</small>
                                 </div>
                                 <div class="text-end">
-                                    <div class="fw-bold">${{ "%.2f"|format(hotel_stat.revenue) }}</div>
+                                    <div class="fw-bold">{{ (hotel_stat.revenue)|inr }}</div>
                                     <small class="text-muted">revenue</small>
                                 </div>
                             </div>

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Super Admin Dashboard - TourismHub{% endblock %}
+{% block title %}Super Admin Dashboard - VoyagerKit{% endblock %}
 
 {% block content %}
 <div class="container py-4">
@@ -141,7 +141,7 @@
                                                     {% endfor %}
                                                 </div>
                                             </td>
-                                            <td>${{ "%.2f"|format(hotel.price_per_night) }}</td>
+                                            <td>{{ (hotel.price_per_night)|inr }}</td>
                                             <td>{{ hotel.created_at.strftime('%b %d, %Y') }}</td>
                                             <td>
                                                 <div class="btn-group" role="group">
@@ -222,7 +222,7 @@
                                                     {% endfor %}
                                                 </div>
                                             </td>
-                                            <td>${{ "%.2f"|format(hotel.price_per_night) }}</td>
+                                            <td>{{ (hotel.price_per_night)|inr }}</td>
                                             <td>{{ hotel.created_at.strftime('%b %d, %Y') }}</td>
                                             <td>
                                                 <span class="badge badge-approved">Active</span>
@@ -459,7 +459,7 @@
                                 <i class="far fa-star text-warning"></i>
                             {% endfor %}
                         </p>
-                        <p><strong>Price per Night:</strong> ${{ "%.2f"|format(hotel.price_per_night) }}</p>
+                        <p><strong>Price per Night:</strong> {{ (hotel.price_per_night)|inr }}</p>
                         <p><strong>Total Rooms:</strong> {{ hotel.total_rooms }}</p>
                         <p><strong>Description:</strong></p>
                         <p class="text-muted">{{ hotel.description }}</p>

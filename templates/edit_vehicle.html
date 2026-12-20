@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Edit Vehicle - TourismHub{% endblock %}
+{% block title %}Edit Vehicle - VoyagerKit{% endblock %}
 
 {% block content %}
 <div class="container py-4">
@@ -157,7 +157,7 @@
                                         {% if vehicle_images and vehicle_images[0] %}
                                             <div class="mt-2">
                                                 <small class="text-muted">Current image:</small><br>
-                                                <img src="{{ url_for('static', filename=vehicle_images[0]) }}" 
+                                                <img src="{{ vehicle_images[0]|media }}" 
                                                      class="img-thumbnail" style="max-width: 150px; max-height: 100px;">
                                             </div>
                                         {% endif %}
